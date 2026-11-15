@@ -9,6 +9,7 @@ import { cn } from '@utils/cn';
 
 import { MatchNode } from './MatchNode';
 
+import type { MatchNumbers } from '@components/match/slotLabel';
 import type { GeneratedStructure, ResolvedMatch } from '@domain/formats/types';
 
 const MIN_ZOOM = 0.4;
@@ -21,6 +22,8 @@ export interface BracketCanvasProps {
   /** Stored matches, used for the map scores. */
   storedMatches: ReadonlyMap<MatchId, Match>;
   teamOf: (participantId: string) => Team | undefined;
+  /** Numbers for this tournament, so a node can name what feeds it. */
+  matchNumbers?: MatchNumbers | undefined;
   onSelectMatch?: ((match: ResolvedMatch) => void) | undefined;
   selectedMatchId?: MatchId | undefined;
 }
@@ -40,6 +43,7 @@ export function BracketCanvas({
   matches,
   storedMatches,
   teamOf,
+  matchNumbers,
   onSelectMatch,
   selectedMatchId,
 }: BracketCanvasProps) {
@@ -223,6 +227,7 @@ export function BracketCanvas({
                     match={match}
                     score={stored ? matchScore(stored.games) : undefined}
                     teamOf={teamOf}
+                    matchNumbers={matchNumbers}
                     selected={selectedMatchId === node.matchId}
                     {...(onSelectMatch ? { onSelect: onSelectMatch } : {})}
                   />

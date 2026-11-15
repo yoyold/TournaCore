@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { slotLabel, type MatchNumbers } from '@components/match/slotLabel';
 import { FlagIcon } from '@components/ui/FlagIcon';
 import { cn } from '@utils/cn';
 
@@ -11,6 +12,8 @@ export interface MatchNodeProps {
   /** Map score per side, derived from the stored maps. */
   score?: { a: number; b: number } | undefined;
   teamOf: (participantId: string) => Team | undefined;
+  /** Numbers for this tournament, so the node can name what feeds it. */
+  matchNumbers?: MatchNumbers | undefined;
   onSelect?: ((match: ResolvedMatch) => void) | undefined;
   selected?: boolean | undefined;
 }
@@ -23,7 +26,14 @@ export interface MatchNodeProps {
  * That keeps the bracket readable for colour-blind users and, just as
  * importantly, on a projector.
  */
-export function MatchNode({ match, score, teamOf, onSelect, selected = false }: MatchNodeProps) {
+export function MatchNode({
+  match,
+  score,
+  teamOf,
+  matchNumbers,
+  onSelect,
+  selected = false,
+}: MatchNodeProps) {
   const { t } = useTranslation();
 
   /*
@@ -36,12 +46,21 @@ export function MatchNode({ match, score, teamOf, onSelect, selected = false }: 
   const isDecided = match.outcome !== undefined;
   const interactive = onSelect !== undefined && !match.isBye;
 
+  const number = matchNumbers?.get(match.id);
   const label = match.isBye
     ? t('bracket.bye')
-    : `${formatOf(match)} · ${t(`bracket.status.${match.status}`)}`;
+    : [
+        number === undefined ? undefined : t('bracket.matchNumber', { number }),
+        formatOf(match),
+        t(`bracket.status.${match.status}`),
+      ]
+        .filter((part) => part !== undefined)
+        .join(' · ');
 
   const teamA = teamOf(participantOf(match.slotA) ?? '');
   const teamB = teamOf(participantOf(match.slotB) ?? '');
+  const nameOf = (slot: ResolvedSlot, team: Team | undefined): string =>
+    slotLabel({ slot, team, t, matchNumbers });
 
   /*
    * Without this the node is an anonymous button: the visible text lives in
@@ -53,13 +72,15 @@ export function MatchNode({ match, score, teamOf, onSelect, selected = false }: 
     // The section distinguishes the final from the third place match, which
     // otherwise share a label while both sides are still undetermined.
     match.position.bracket === 'third_place' ? t('bracket.thirdPlace') : undefined,
-    slotName(match.slotA, teamA, t),
+    nameOf(match.slotA, teamA),
     t('bracket.versus'),
-    slotName(match.slotB, teamB, t),
+    nameOf(match.slotB, teamB),
     '·',
     formatOf(match),
     '·',
     t(`bracket.status.${match.status}`),
+    // Last, so anything reading the leading pairing off the label still can.
+    ...(number === undefined ? [] : ['·', t('bracket.matchNumber', { number })]),
   ]
     .filter((part) => part !== undefined)
     .join(' ');
@@ -94,6 +115,7 @@ export function MatchNode({ match, score, teamOf, onSelect, selected = false }: 
     >
       <SlotRow
         slot={match.slotA}
+        name={nameOf(match.slotA, teamA)}
         team={teamA}
         score={visibleScore?.a}
         isWinner={isDecided && match.outcome?.winner === 'A'}
@@ -102,6 +124,7 @@ export function MatchNode({ match, score, teamOf, onSelect, selected = false }: 
       <div className="h-px bg-line" />
       <SlotRow
         slot={match.slotB}
+        name={nameOf(match.slotB, teamB)}
         team={teamB}
         score={visibleScore?.b}
         isWinner={isDecided && match.outcome?.winner === 'B'}
@@ -120,17 +143,14 @@ export function MatchNode({ match, score, teamOf, onSelect, selected = false }: 
 
 interface SlotRowProps {
   slot: ResolvedSlot;
+  name: string;
   team: Team | undefined;
   score: number | undefined;
   isWinner: boolean;
   isDecided: boolean;
 }
 
-function SlotRow({ slot, team, score, isWinner, isDecided }: SlotRowProps) {
-  const { t } = useTranslation();
-
-  const name = slotName(slot, team, t);
-
+function SlotRow({ slot, name, team, score, isWinner, isDecided }: SlotRowProps) {
   return (
     <div
       className={cn(
@@ -177,13 +197,6 @@ function SlotRow({ slot, team, score, isWinner, isDecided }: SlotRowProps) {
       </span>
     </div>
   );
-}
-
-/** Display name of a slot: the team, or what the slot is waiting for. */
-function slotName(slot: ResolvedSlot, team: Team | undefined, t: (key: string) => string): string {
-  if (slot.kind === 'bye') return t('bracket.bye');
-  if (slot.kind === 'tbd') return t('bracket.tbd');
-  return team?.name ?? t('bracket.unknownTeam');
 }
 
 function participantOf(slot: ResolvedSlot): string | undefined {

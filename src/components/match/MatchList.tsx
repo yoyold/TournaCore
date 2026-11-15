@@ -5,12 +5,17 @@ import { FlagIcon } from '@components/ui/FlagIcon';
 import { matchScore, type Match, type MatchId, type Team } from '@models/index';
 import { cn } from '@utils/cn';
 
+import { slotLabel, type MatchNumbers } from './slotLabel';
+
 import type { ResolvedMatch, ResolvedSlot } from '@domain/formats/types';
+import type { TFunction } from 'i18next';
 
 export interface MatchListProps {
   matches: readonly ResolvedMatch[];
   storedMatches: ReadonlyMap<MatchId, Match>;
   teamOf: (participantId: string) => Team | undefined;
+  /** Numbers for this tournament, so every fixture can be referred to. */
+  matchNumbers?: MatchNumbers | undefined;
   onSelectMatch?: ((match: ResolvedMatch) => void) | undefined;
   selectedMatchId?: MatchId | undefined;
 }
@@ -25,6 +30,7 @@ export function MatchList({
   matches,
   storedMatches,
   teamOf,
+  matchNumbers,
   onSelectMatch,
   selectedMatchId,
 }: MatchListProps) {
@@ -67,6 +73,7 @@ export function MatchList({
               const score = stored ? matchScore(stored.games) : undefined;
               const decided = match.outcome !== undefined;
               const interactive = onSelectMatch !== undefined;
+              const number = matchNumbers?.get(match.id);
 
               return (
                 <li key={match.id}>
@@ -81,7 +88,7 @@ export function MatchList({
                       ? {
                           role: 'button',
                           tabIndex: 0,
-                          'aria-label': accessibleName(match, teamOf, t),
+                          'aria-label': accessibleName(match, teamOf, t, matchNumbers),
                           onClick: () => {
                             onSelectMatch(match);
                           },
@@ -94,9 +101,14 @@ export function MatchList({
                         }
                       : {})}
                   >
+                    <span className="tabular w-14 shrink-0 text-2xs text-fg-muted">
+                      {number === undefined ? '' : t('bracket.matchNumber', { number })}
+                    </span>
+
                     <Side
                       slot={match.slotA}
                       teamOf={teamOf}
+                      matchNumbers={matchNumbers}
                       score={score?.a}
                       won={decided && match.outcome?.winner === 'A'}
                       dimmed={decided && match.outcome?.winner === 'B'}
@@ -110,6 +122,7 @@ export function MatchList({
                     <Side
                       slot={match.slotB}
                       teamOf={teamOf}
+                      matchNumbers={matchNumbers}
                       score={score?.b}
                       won={decided && match.outcome?.winner === 'B'}
                       dimmed={decided && match.outcome?.winner === 'A'}
@@ -129,6 +142,7 @@ export function MatchList({
 function Side({
   slot,
   teamOf,
+  matchNumbers,
   score,
   won,
   dimmed,
@@ -136,6 +150,7 @@ function Side({
 }: {
   slot: ResolvedSlot;
   teamOf: (participantId: string) => Team | undefined;
+  matchNumbers: MatchNumbers | undefined;
   score: number | undefined;
   won: boolean;
   dimmed: boolean;
@@ -143,12 +158,7 @@ function Side({
 }) {
   const { t } = useTranslation();
   const team = slot.kind === 'participant' ? teamOf(slot.participantId) : undefined;
-  const name =
-    slot.kind === 'bye'
-      ? t('bracket.bye')
-      : slot.kind === 'tbd'
-        ? t('bracket.tbd')
-        : (team?.name ?? t('bracket.unknownTeam'));
+  const name = slotLabel({ slot, team, t, matchNumbers });
 
   return (
     <span
@@ -177,12 +187,23 @@ function Side({
 function accessibleName(
   match: ResolvedMatch,
   teamOf: (participantId: string) => Team | undefined,
-  t: (key: string) => string,
+  t: TFunction,
+  matchNumbers: MatchNumbers | undefined,
 ): string {
-  const nameOf = (slot: ResolvedSlot): string => {
-    if (slot.kind === 'bye') return t('bracket.bye');
-    if (slot.kind === 'tbd') return t('bracket.tbd');
-    return teamOf(slot.participantId)?.name ?? t('bracket.unknownTeam');
-  };
-  return `${nameOf(match.slotA)} ${t('bracket.versus')} ${nameOf(match.slotB)}`;
+  const nameOf = (slot: ResolvedSlot): string =>
+    slotLabel({
+      slot,
+      team: slot.kind === 'participant' ? teamOf(slot.participantId) : undefined,
+      t,
+      matchNumbers,
+    });
+
+  const number = matchNumbers?.get(match.id);
+  // The number goes last, so anything reading the pairing off the front still can.
+  return [
+    `${nameOf(match.slotA)} ${t('bracket.versus')} ${nameOf(match.slotB)}`,
+    number === undefined ? undefined : t('bracket.matchNumber', { number }),
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
 }

@@ -83,6 +83,87 @@ describe('MatchNode', () => {
     expect(screen.getByText('Offen')).toBeInTheDocument();
   });
 
+  it('carries its own number', () => {
+    render(
+      <MatchNode
+        match={match()}
+        teamOf={teamOf}
+        matchNumbers={new Map([[asId<MatchId>('m1'), 12]])}
+      />,
+    );
+
+    expect(screen.getByText(/Spiel 12/)).toBeInTheDocument();
+  });
+
+  /**
+   * The point of drawing a bracket before it is played: a fixture nobody has
+   * reached can still say which two matches decide who turns up.
+   */
+  it('names the matches a future fixture is waiting on', () => {
+    render(
+      <MatchNode
+        match={match({
+          slotA: { kind: 'tbd', source: { kind: 'winner_of', matchId: asId<MatchId>('a') } },
+          slotB: { kind: 'tbd', source: { kind: 'winner_of', matchId: asId<MatchId>('b') } },
+          status: 'pending',
+        })}
+        teamOf={teamOf}
+        matchNumbers={
+          new Map([
+            [asId<MatchId>('a'), 47],
+            [asId<MatchId>('b'), 48],
+          ])
+        }
+      />,
+    );
+
+    expect(screen.getByText('Sieger Spiel 47')).toBeInTheDocument();
+    expect(screen.getByText('Sieger Spiel 48')).toBeInTheDocument();
+  });
+
+  it('names a loser bracket entrant by where it drops from', () => {
+    render(
+      <MatchNode
+        match={match({
+          slotB: { kind: 'tbd', source: { kind: 'loser_of', matchId: asId<MatchId>('a') } },
+          status: 'pending',
+        })}
+        teamOf={teamOf}
+        matchNumbers={new Map([[asId<MatchId>('a'), 9]])}
+      />,
+    );
+
+    expect(screen.getByText('Verlierer Spiel 9')).toBeInTheDocument();
+  });
+
+  /** A bye produces no loser, so there is no match to point at. */
+  it('falls back to the plain wording when the source has no number', () => {
+    render(
+      <MatchNode
+        match={match({
+          slotB: { kind: 'tbd', source: { kind: 'loser_of', matchId: asId<MatchId>('bye') } },
+          status: 'pending',
+        })}
+        teamOf={teamOf}
+        matchNumbers={new Map()}
+      />,
+    );
+
+    expect(screen.getByText('Offen')).toBeInTheDocument();
+  });
+
+  it('gives a bye no number, having nothing to play', () => {
+    render(
+      <MatchNode
+        match={match({ isBye: true, slotB: { kind: 'bye' }, status: 'walkover' })}
+        teamOf={teamOf}
+        matchNumbers={new Map([[asId<MatchId>('m1'), 12]])}
+      />,
+    );
+
+    expect(screen.queryByText(/Spiel 12/)).not.toBeInTheDocument();
+  });
+
   it('states the match status in words, not only through colour', () => {
     render(
       <MatchNode

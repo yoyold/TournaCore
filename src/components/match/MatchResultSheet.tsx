@@ -19,6 +19,8 @@ import {
 } from '@models/index';
 import { cn } from '@utils/cn';
 
+import { slotLabel, type MatchNumbers } from './slotLabel';
+
 import type { ResolvedMatch, ResolvedSlot, StructuralMatch } from '@domain/formats/types';
 
 export interface MatchResultSheetProps {
@@ -28,6 +30,8 @@ export interface MatchResultSheetProps {
   tournamentId: TournamentId;
   stageId: StageId;
   teamOf: (participantId: string) => Team | undefined;
+  /** Numbers for this tournament, so the sheet can name the fixture. */
+  matchNumbers?: MatchNumbers | undefined;
   onSave: (match: Match) => Promise<void>;
   onClose: () => void;
 }
@@ -73,12 +77,14 @@ export function MatchResultSheet({
   tournamentId,
   stageId,
   teamOf,
+  matchNumbers,
   onSave,
   onClose,
 }: MatchResultSheetProps) {
   const { t } = useTranslation();
   const firstField = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
+  const number = matchNumbers?.get(match.id);
 
   /*
    * The draft is seeded once on mount. Selecting a different match remounts this
@@ -186,8 +192,13 @@ export function MatchResultSheet({
             {t('result.title')}
           </h2>
           <p className="mt-0.5 text-xs text-fg-muted">
-            {t('result.roundLabel', { round: match.position.round + 1 })} ·{' '}
-            {match.format.kind === 'single_game' ? 'BO1' : `BO${String(match.format.games)}`}
+            {[
+              number === undefined ? undefined : t('bracket.matchNumber', { number }),
+              t('result.roundLabel', { round: match.position.round + 1 }),
+              match.format.kind === 'single_game' ? 'BO1' : `BO${String(match.format.games)}`,
+            ]
+              .filter((part) => part !== undefined)
+              .join(' · ')}
           </p>
         </div>
         <Button
@@ -202,8 +213,20 @@ export function MatchResultSheet({
 
       <div className="flex-1 overflow-y-auto px-5 py-4">
         <div className="mb-5 flex flex-col gap-2">
-          <SideLine team={teamA} slot={match.slotA} wins={tally.a} leading={leader === 'A'} />
-          <SideLine team={teamB} slot={match.slotB} wins={tally.b} leading={leader === 'B'} />
+          <SideLine
+            team={teamA}
+            slot={match.slotA}
+            matchNumbers={matchNumbers}
+            wins={tally.a}
+            leading={leader === 'A'}
+          />
+          <SideLine
+            team={teamB}
+            slot={match.slotB}
+            matchNumbers={matchNumbers}
+            wins={tally.b}
+            leading={leader === 'B'}
+          />
         </div>
 
         {!bothKnown && (
@@ -415,19 +438,15 @@ export function MatchResultSheet({
 interface SideLineProps {
   team: Team | undefined;
   slot: ResolvedSlot;
+  matchNumbers: MatchNumbers | undefined;
   wins: number;
   leading: boolean;
 }
 
-function SideLine({ team, slot, wins, leading }: SideLineProps) {
+function SideLine({ team, slot, matchNumbers, wins, leading }: SideLineProps) {
   const { t } = useTranslation();
 
-  const name =
-    slot.kind === 'bye'
-      ? t('bracket.bye')
-      : slot.kind === 'tbd'
-        ? t('bracket.tbd')
-        : (team?.name ?? t('bracket.unknownTeam'));
+  const name = slotLabel({ slot, team, t, matchNumbers });
 
   return (
     <div

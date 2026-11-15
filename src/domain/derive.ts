@@ -12,6 +12,7 @@ import {
 } from '@models/index';
 
 import { requireFormat } from './formats/registry';
+import { assignMatchNumbers } from './matchNumbers';
 import { entriesPending, resolveSeeding, type SeedingSourceStage } from './seeding/resolveSeeding';
 
 import type { GeneratedStructure, ResolvedStructure, Standing } from './formats/types';
@@ -33,6 +34,13 @@ export interface DerivedTournamentState {
   tournamentId: TournamentId;
   stages: DerivedStage[];
   byStageId: ReadonlyMap<StageId, DerivedStage>;
+  /**
+   * Consecutive numbers across every stage, for the matches that are played.
+   *
+   * What lets the draw name a fixture nobody is in yet: "the winner of match
+   * 47". Byes are absent, having nothing to play and nothing to refer back to.
+   */
+  matchNumbers: ReadonlyMap<MatchId, number>;
   /** True once the final stage is complete. */
   isComplete: boolean;
   /** Final ranking, taken from the last stage. Empty while it is unfinished. */
@@ -158,6 +166,7 @@ export function deriveTournamentState(input: DeriveInput): DerivedTournamentStat
     tournamentId: tournament.id,
     stages: derived,
     byStageId,
+    matchNumbers: assignMatchNumbers(derived.map((entry) => entry.resolved)),
     isComplete: last?.isComplete ?? false,
     finalStandings: last?.isComplete === true ? last.standings : [],
   };
