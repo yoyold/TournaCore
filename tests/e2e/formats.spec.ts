@@ -107,8 +107,13 @@ test('creates a group stage feeding a knockout', async ({ page }) => {
   const waiting = page.getByRole('group', { name: /Turnierbaum/i });
   await expect(waiting).toBeVisible();
 
-  // Waiting for an entrant, not past an absent one.
-  await expect(waiting.getByText('Offen').first()).toBeVisible();
+  /*
+   * Waiting for an entrant, not past an absent one — and saying which entrant.
+   * The seeding rule is known from the moment the bracket is drawn, so a slot
+   * can name the group place it is waiting for instead of only "open".
+   */
+  await expect(waiting.getByText('1. der Gruppe A')).toBeVisible();
+  await expect(waiting.getByText('2. der Gruppe B')).toBeVisible();
   await expect(waiting.getByText('Freilos')).toHaveCount(0);
 });
 

@@ -8,7 +8,12 @@ import {
   type StageId,
 } from '@models/index';
 
-import { entriesPending, resolveSeeding, type SeedingSourceStage } from './resolveSeeding';
+import {
+  describeSeeding,
+  entriesPending,
+  resolveSeeding,
+  type SeedingSourceStage,
+} from './resolveSeeding';
 
 import type { ResolvedMatch, ResolvedStructure, Standing } from '../formats/types';
 
@@ -495,5 +500,99 @@ describe('entriesPending', () => {
     ];
 
     expect(waiting(rules, previous)).toBe(true);
+  });
+});
+
+describe('describeSeeding', () => {
+  const describe_ = (
+    rules: SeedingRule[],
+    previous: Map<StageId, SeedingSourceStage> = new Map(),
+  ) =>
+    describeSeeding({
+      rules,
+      participants: participants(8),
+      previousStages: previous,
+      drawSeed: 'seed',
+    });
+
+  const groupStage = () =>
+    new Map([
+      [
+        STAGE,
+        sourceStage({
+          groupStandings: [standings([pid('a1'), pid('a2')]), standings([pid('b1'), pid('b2')])],
+        }),
+      ],
+    ]);
+
+  it('names the group and the place a slot is waiting for', () => {
+    const origins = describe_(
+      [
+        rule(
+          { kind: 'group_standings', stageId: STAGE, placeRange: { from: 1, to: 2 } },
+          4,
+          'as_ranked',
+        ),
+      ],
+      groupStage(),
+    );
+
+    expect([...origins.entries()]).toEqual([
+      [1, { kind: 'group_place', stageId: STAGE, place: 1, groupIndex: 0 }],
+      [2, { kind: 'group_place', stageId: STAGE, place: 1, groupIndex: 1 }],
+      [3, { kind: 'group_place', stageId: STAGE, place: 2, groupIndex: 0 }],
+      [4, { kind: 'group_place', stageId: STAGE, place: 2, groupIndex: 1 }],
+    ]);
+  });
+
+  /**
+   * The whole value of a description is that it is the truth. Describing a slot
+   * from one rule and filling it from another would put the wrong group on the
+   * bracket, which is worse than putting nothing there.
+   */
+  it('describes the slot that the same draw goes on to fill', () => {
+    const rules = [
+      rule({ kind: 'group_standings', stageId: STAGE, placeRange: { from: 1, to: 2 } }, 4, 'snake'),
+    ];
+
+    const origins = describeSeeding({
+      rules,
+      participants: participants(8),
+      previousStages: groupStage(),
+      drawSeed: 'seed',
+    });
+    const slots = run(rules, participants(8), groupStage());
+
+    // Group A is listed first, so its winner is the one the standings name.
+    const winnerOfA = standings([pid('a1'), pid('a2')])[0]!.participantId;
+    for (const [slot, participantId] of slots) {
+      const origin = origins.get(slot);
+      if (participantId !== winnerOfA) continue;
+      expect(origin).toEqual({ kind: 'group_place', stageId: STAGE, place: 1, groupIndex: 0 });
+    }
+  });
+
+  it('numbers the places of an overall table', () => {
+    const origins = describe_([
+      rule(
+        { kind: 'stage_standings', stageId: STAGE, placeRange: { from: 3, to: 4 } },
+        2,
+        'as_ranked',
+      ),
+    ]);
+
+    expect([...origins.values()]).toEqual([
+      { kind: 'stage_place', stageId: STAGE, place: 3 },
+      { kind: 'stage_place', stageId: STAGE, place: 4 },
+    ]);
+  });
+
+  /** A hand-picked list has its entrants from the start; nothing is waiting. */
+  it('has nothing to say about a manual list', () => {
+    const origins = describe_([
+      rule({ kind: 'manual', participantIds: [pid(1), pid(2)] }, 2, 'as_ranked'),
+    ]);
+
+    expect(origins.size).toBe(0);
   });
 });

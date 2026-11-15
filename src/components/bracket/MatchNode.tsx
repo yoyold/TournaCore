@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
-import { slotLabel, type MatchNumbers } from '@components/match/slotLabel';
+import { slotLabel, type MatchNumbers, type SeedOrigins } from '@components/match/slotLabel';
 import { FlagIcon } from '@components/ui/FlagIcon';
 import { cn } from '@utils/cn';
 
@@ -14,6 +14,8 @@ export interface MatchNodeProps {
   teamOf: (participantId: string) => Team | undefined;
   /** Numbers for this tournament, so the node can name what feeds it. */
   matchNumbers?: MatchNumbers | undefined;
+  /** What the stage's own entry slots are waiting for, so they can be named. */
+  seedOrigins?: SeedOrigins | undefined;
   onSelect?: ((match: ResolvedMatch) => void) | undefined;
   selected?: boolean | undefined;
 }
@@ -31,6 +33,7 @@ export function MatchNode({
   score,
   teamOf,
   matchNumbers,
+  seedOrigins,
   onSelect,
   selected = false,
 }: MatchNodeProps) {
@@ -60,7 +63,7 @@ export function MatchNode({
   const teamA = teamOf(participantOf(match.slotA) ?? '');
   const teamB = teamOf(participantOf(match.slotB) ?? '');
   const nameOf = (slot: ResolvedSlot, team: Team | undefined): string =>
-    slotLabel({ slot, team, t, matchNumbers });
+    slotLabel({ slot, team, t, matchNumbers, seedOrigins });
 
   /*
    * Without this the node is an anonymous button: the visible text lives in

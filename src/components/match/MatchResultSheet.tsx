@@ -19,7 +19,7 @@ import {
 } from '@models/index';
 import { cn } from '@utils/cn';
 
-import { slotLabel, type MatchNumbers } from './slotLabel';
+import { slotLabel, type MatchNumbers, type SeedOrigins } from './slotLabel';
 
 import type { ResolvedMatch, ResolvedSlot, StructuralMatch } from '@domain/formats/types';
 
@@ -32,6 +32,8 @@ export interface MatchResultSheetProps {
   teamOf: (participantId: string) => Team | undefined;
   /** Numbers for this tournament, so the sheet can name the fixture. */
   matchNumbers?: MatchNumbers | undefined;
+  /** What the stage's own entry slots are waiting for, so they can be named. */
+  seedOrigins?: SeedOrigins | undefined;
   onSave: (match: Match) => Promise<void>;
   onClose: () => void;
 }
@@ -78,6 +80,7 @@ export function MatchResultSheet({
   stageId,
   teamOf,
   matchNumbers,
+  seedOrigins,
   onSave,
   onClose,
 }: MatchResultSheetProps) {
@@ -217,6 +220,7 @@ export function MatchResultSheet({
             team={teamA}
             slot={match.slotA}
             matchNumbers={matchNumbers}
+            seedOrigins={seedOrigins}
             wins={tally.a}
             leading={leader === 'A'}
           />
@@ -224,6 +228,7 @@ export function MatchResultSheet({
             team={teamB}
             slot={match.slotB}
             matchNumbers={matchNumbers}
+            seedOrigins={seedOrigins}
             wins={tally.b}
             leading={leader === 'B'}
           />
@@ -439,14 +444,15 @@ interface SideLineProps {
   team: Team | undefined;
   slot: ResolvedSlot;
   matchNumbers: MatchNumbers | undefined;
+  seedOrigins: SeedOrigins | undefined;
   wins: number;
   leading: boolean;
 }
 
-function SideLine({ team, slot, matchNumbers, wins, leading }: SideLineProps) {
+function SideLine({ team, slot, matchNumbers, seedOrigins, wins, leading }: SideLineProps) {
   const { t } = useTranslation();
 
-  const name = slotLabel({ slot, team, t, matchNumbers });
+  const name = slotLabel({ slot, team, t, matchNumbers, seedOrigins });
 
   return (
     <div

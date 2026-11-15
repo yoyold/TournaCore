@@ -5,7 +5,7 @@ import { FlagIcon } from '@components/ui/FlagIcon';
 import { matchScore, type Match, type MatchId, type Team } from '@models/index';
 import { cn } from '@utils/cn';
 
-import { slotLabel, type MatchNumbers } from './slotLabel';
+import { slotLabel, type MatchNumbers, type SeedOrigins } from './slotLabel';
 
 import type { ResolvedMatch, ResolvedSlot } from '@domain/formats/types';
 import type { TFunction } from 'i18next';
@@ -16,6 +16,8 @@ export interface MatchListProps {
   teamOf: (participantId: string) => Team | undefined;
   /** Numbers for this tournament, so every fixture can be referred to. */
   matchNumbers?: MatchNumbers | undefined;
+  /** What the stage's own entry slots are waiting for, so they can be named. */
+  seedOrigins?: SeedOrigins | undefined;
   onSelectMatch?: ((match: ResolvedMatch) => void) | undefined;
   selectedMatchId?: MatchId | undefined;
 }
@@ -31,6 +33,7 @@ export function MatchList({
   storedMatches,
   teamOf,
   matchNumbers,
+  seedOrigins,
   onSelectMatch,
   selectedMatchId,
 }: MatchListProps) {
@@ -88,7 +91,7 @@ export function MatchList({
                       ? {
                           role: 'button',
                           tabIndex: 0,
-                          'aria-label': accessibleName(match, teamOf, t, matchNumbers),
+                          'aria-label': accessibleName(match, teamOf, t, matchNumbers, seedOrigins),
                           onClick: () => {
                             onSelectMatch(match);
                           },
@@ -109,6 +112,7 @@ export function MatchList({
                       slot={match.slotA}
                       teamOf={teamOf}
                       matchNumbers={matchNumbers}
+                      seedOrigins={seedOrigins}
                       score={score?.a}
                       won={decided && match.outcome?.winner === 'A'}
                       dimmed={decided && match.outcome?.winner === 'B'}
@@ -123,6 +127,7 @@ export function MatchList({
                       slot={match.slotB}
                       teamOf={teamOf}
                       matchNumbers={matchNumbers}
+                      seedOrigins={seedOrigins}
                       score={score?.b}
                       won={decided && match.outcome?.winner === 'B'}
                       dimmed={decided && match.outcome?.winner === 'A'}
@@ -143,6 +148,7 @@ function Side({
   slot,
   teamOf,
   matchNumbers,
+  seedOrigins,
   score,
   won,
   dimmed,
@@ -151,6 +157,7 @@ function Side({
   slot: ResolvedSlot;
   teamOf: (participantId: string) => Team | undefined;
   matchNumbers: MatchNumbers | undefined;
+  seedOrigins: SeedOrigins | undefined;
   score: number | undefined;
   won: boolean;
   dimmed: boolean;
@@ -158,7 +165,7 @@ function Side({
 }) {
   const { t } = useTranslation();
   const team = slot.kind === 'participant' ? teamOf(slot.participantId) : undefined;
-  const name = slotLabel({ slot, team, t, matchNumbers });
+  const name = slotLabel({ slot, team, t, matchNumbers, seedOrigins });
 
   return (
     <span
@@ -189,6 +196,7 @@ function accessibleName(
   teamOf: (participantId: string) => Team | undefined,
   t: TFunction,
   matchNumbers: MatchNumbers | undefined,
+  seedOrigins: SeedOrigins | undefined,
 ): string {
   const nameOf = (slot: ResolvedSlot): string =>
     slotLabel({
@@ -196,6 +204,7 @@ function accessibleName(
       team: slot.kind === 'participant' ? teamOf(slot.participantId) : undefined,
       t,
       matchNumbers,
+      seedOrigins,
     });
 
   const number = matchNumbers?.get(match.id);

@@ -9,9 +9,10 @@ import { useDerivedTournament } from '@hooks/useDerivedTournament';
 import { asId, matchScore, type Match, type MatchId, type TournamentId } from '@models/index';
 import { useDataStore } from '@store/slices/dataSlice';
 
-import { printSections } from './printSections';
+import { printSections, type PrintRound, type PrintStage } from './printSections';
 
 import type { ResolvedMatch } from '@domain/formats/types';
+import type { TFunction } from 'i18next';
 
 /** A, B, C … for group captions. */
 const groupLabel = (index: number): string => String.fromCharCode(65 + index);
@@ -47,23 +48,21 @@ export function TournamentPrintPage() {
     [matches],
   );
 
-  const sections = useMemo(
-    () => (state ? printSections(state.stages, state.matchNumbers) : []),
-    [state],
-  );
+  const sections = useMemo(() => (state ? printSections(state.stages) : []), [state]);
 
   if (!hydrated) return <p className="p-6 text-sm text-fg-muted">{t('common.loading')}</p>;
   if (!tournament || !state) {
     return <p className="p-6 text-sm text-fg-muted">{t('tournaments.notFound')}</p>;
   }
 
-  const nameOf = (match: ResolvedMatch, side: 'A' | 'B'): string => {
+  const nameOf = (match: ResolvedMatch, side: 'A' | 'B', section: PrintStage): string => {
     const slot = side === 'A' ? match.slotA : match.slotB;
     return slotLabel({
       slot,
       team: slot.kind === 'participant' ? teamOf(slot.participantId) : undefined,
       t,
       matchNumbers: state.matchNumbers,
+      seedOrigins: section.seedOrigins,
     });
   };
 
@@ -135,19 +134,19 @@ export function TournamentPrintPage() {
                 </tr>
               </thead>
 
-              {section.rounds.map(({ round, matches: list }) => (
-                <tbody key={round}>
+              {section.rounds.map((block) => (
+                <tbody key={block.key}>
                   <tr>
                     <th
                       scope="colgroup"
                       colSpan={section.hasGroups ? 6 : 5}
                       className="pt-3 pb-1 text-left text-2xs font-medium tracking-wide text-fg-muted uppercase"
                     >
-                      {t('standings.round', { round: round + 1 })}
+                      {blockHeading(block, section, t)}
                     </th>
                   </tr>
 
-                  {list.map((match) => {
+                  {block.matches.map((match) => {
                     const number = state.matchNumbers.get(match.id);
                     const stored = storedMatches.get(match.id);
                     const score = match.outcome && stored ? matchScore(stored.games) : undefined;
@@ -164,11 +163,17 @@ export function TournamentPrintPage() {
                               : groupLabel(match.position.groupIndex)}
                           </td>
                         )}
-                        <SideCell name={nameOf(match, 'A')} known={match.slotA.kind !== 'tbd'} />
+                        <SideCell
+                          name={nameOf(match, 'A', section)}
+                          known={match.slotA.kind !== 'tbd'}
+                        />
                         <td className="py-2 pr-2 text-center align-middle print:py-3">
                           <Score score={score} />
                         </td>
-                        <SideCell name={nameOf(match, 'B')} known={match.slotB.kind !== 'tbd'} />
+                        <SideCell
+                          name={nameOf(match, 'B', section)}
+                          known={match.slotB.kind !== 'tbd'}
+                        />
                         <td className="tabular py-2 text-right align-middle text-2xs text-fg-muted print:py-3">
                           {match.format.kind === 'single_game'
                             ? 'BO1'
@@ -185,6 +190,31 @@ export function TournamentPrintPage() {
       )}
     </div>
   );
+}
+
+/**
+ * What a block of the sheet is called.
+ *
+ * A single elimination has one tree, so its rounds need no further
+ * qualification. A double elimination has two running side by side, where
+ * "round 2" on its own would name two different blocks.
+ */
+function blockHeading(block: PrintRound, section: PrintStage, t: TFunction): string {
+  if (block.bracket === 'grand_final') {
+    // The second one is the reset, played only if the loser bracket wins the first.
+    return block.round === 0 ? t('print.block.grandFinal') : t('print.block.bracketReset');
+  }
+  if (block.bracket === 'third_place') return t('print.block.thirdPlace');
+
+  const round = block.round + 1;
+  if (section.hasLoserBracket && block.bracket === 'loser') {
+    return t('print.block.loser', { round });
+  }
+  if (section.hasLoserBracket && block.bracket === 'winner') {
+    return t('print.block.winner', { round });
+  }
+
+  return t('standings.round', { round });
 }
 
 /**

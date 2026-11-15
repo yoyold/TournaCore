@@ -227,6 +227,7 @@ export function TournamentDetailPage() {
                   storedMatches={storedMatches}
                   teamOf={teamOf}
                   matchNumbers={state.matchNumbers}
+                  seedOrigins={stage.seedOrigins}
                   selectedMatchId={selectedMatch}
                   onSelectMatch={(match: ResolvedMatch) => {
                     setSelectedMatch((current) => (current === match.id ? undefined : match.id));
@@ -268,6 +269,7 @@ export function TournamentDetailPage() {
                   storedMatches={storedMatches}
                   teamOf={teamOf}
                   matchNumbers={state.matchNumbers}
+                  seedOrigins={stage.seedOrigins}
                   selectedMatchId={selectedMatch}
                   onSelectMatch={(match: ResolvedMatch) => {
                     setSelectedMatch((current) => (current === match.id ? undefined : match.id));
@@ -290,6 +292,7 @@ export function TournamentDetailPage() {
               stageId={stage.stage.id}
               teamOf={teamOf}
               matchNumbers={state.matchNumbers}
+              seedOrigins={stage.seedOrigins}
               onSave={saveMatch}
               onClose={() => {
                 setSelectedMatch(undefined);

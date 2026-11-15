@@ -97,3 +97,38 @@ test('a tournament with no draw says so instead of printing an empty sheet', asy
   await page.goto(`${page.url()}/print`);
   await expect(page.getByText('noch keine Paarungen')).toBeVisible();
 });
+
+/**
+ * A playoff drawn from a group stage has no teams in it yet, and before the
+ * groups finish it never will have. What it does have is the rule that will
+ * fill it, which is enough to tell the desk what each line is waiting for.
+ */
+test('a playoff slot names the group place it is waiting for', async ({ page }) => {
+  await create(page, 'Qualifier Cup', EIGHT, /Gruppenphase/);
+  await page.goto(`${page.url()}/print`);
+
+  await expect(page.getByText('1. der Gruppe A').first()).toBeVisible();
+  await expect(page.getByText('2. der Gruppe B').first()).toBeVisible();
+});
+
+/** The sheet is worked through top to bottom, and the tournament ends on its final. */
+test('a double elimination prints in the order it is played', async ({ page }) => {
+  await create(page, 'Double Cup', EIGHT, /Doppel-K\.-o\./);
+  await page.goto(`${page.url()}/print`);
+
+  const headings = page
+    .getByRole('columnheader')
+    .filter({ hasNotText: /^(Nr\.|Team A|Team B|Ergebnis|Modus)$/ });
+
+  await expect(headings).toHaveText([
+    'Gewinnerbaum · Runde 1',
+    'Verliererbaum · Runde 1',
+    'Gewinnerbaum · Runde 2',
+    'Verliererbaum · Runde 2',
+    'Gewinnerbaum · Runde 3',
+    'Verliererbaum · Runde 3',
+    'Verliererbaum · Runde 4',
+    'Finale',
+    'Bracket Reset',
+  ]);
+});

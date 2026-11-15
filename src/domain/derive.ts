@@ -13,7 +13,13 @@ import {
 
 import { requireFormat } from './formats/registry';
 import { assignMatchNumbers } from './matchNumbers';
-import { entriesPending, resolveSeeding, type SeedingSourceStage } from './seeding/resolveSeeding';
+import {
+  describeSeeding,
+  entriesPending,
+  resolveSeeding,
+  type SeedingSourceStage,
+  type SeedOrigin,
+} from './seeding/resolveSeeding';
 
 import type { GeneratedStructure, ResolvedStructure, Standing } from './formats/types';
 
@@ -26,6 +32,14 @@ export interface DerivedStage {
   groupStandings: Standing[][];
   /** Entry slots this stage was populated with, 1-based. */
   seededSlots: ReadonlyMap<number, ParticipantId>;
+  /**
+   * What each entry slot is waiting for, 1-based, for the slots nobody holds
+   * yet.
+   *
+   * Lets a playoff bracket drawn before its group stage has finished say "1st
+   * of group A" where it would otherwise only say "undetermined".
+   */
+  seedOrigins: ReadonlyMap<number, SeedOrigin>;
   /** True once every playable match in the stage has a result. */
   isComplete: boolean;
 }
@@ -95,6 +109,14 @@ export function deriveTournamentState(input: DeriveInput): DerivedTournamentStat
       drawSeed: stage.id,
     });
 
+    // The same rules read for their wording rather than their participants.
+    const seedOrigins = describeSeeding({
+      rules: stage.entrySeeding,
+      participants: tournament.participants,
+      previousStages: sourceStages,
+      drawSeed: stage.id,
+    });
+
     const slotCount = Math.max(stageSlotCount(stage.entrySeeding), seededSlots.size);
 
     const structure = format.generateStructure({
@@ -145,6 +167,7 @@ export function deriveTournamentState(input: DeriveInput): DerivedTournamentStat
       standings,
       groupStandings,
       seededSlots,
+      seedOrigins,
       isComplete,
     };
 

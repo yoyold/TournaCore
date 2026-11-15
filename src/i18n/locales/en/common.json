@@ -152,6 +152,10 @@
     "matchNumber": "Match {{number}}",
     "winnerOfMatch": "Winner of match {{number}}",
     "loserOfMatch": "Loser of match {{number}}",
+    "fromGroupPlace": "Group {{group}}, place {{place}}",
+    "fromStagePlace": "Place {{place}}",
+    "fromBracketLoser": "Loser of round {{round}}",
+    "fromSeed": "Seed {{seed}}",
     "unknownTeam": "Unknown team",
     "empty": "This stage has no matches yet.",
     "zoomIn": "Zoom in",
@@ -226,6 +230,13 @@
     "result": "Result",
     "sideB": "Team B",
     "mode": "Format",
+    "block": {
+      "winner": "Winner bracket · round {{round}}",
+      "loser": "Loser bracket · round {{round}}",
+      "grandFinal": "Grand final",
+      "bracketReset": "Bracket reset",
+      "thirdPlace": "Third place match"
+    },
     "empty": "This tournament has no fixtures to print yet."
   },
   "result": {

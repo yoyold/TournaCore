@@ -152,6 +152,10 @@
     "matchNumber": "Spiel {{number}}",
     "winnerOfMatch": "Sieger Spiel {{number}}",
     "loserOfMatch": "Verlierer Spiel {{number}}",
+    "fromGroupPlace": "{{place}}. der Gruppe {{group}}",
+    "fromStagePlace": "Platz {{place}}",
+    "fromBracketLoser": "Verlierer Runde {{round}}",
+    "fromSeed": "Setzplatz {{seed}}",
     "unknownTeam": "Unbekanntes Team",
     "empty": "Für diese Phase gibt es noch keine Matches.",
     "zoomIn": "Vergrößern",
@@ -226,6 +230,13 @@
     "result": "Ergebnis",
     "sideB": "Team B",
     "mode": "Modus",
+    "block": {
+      "winner": "Gewinnerbaum · Runde {{round}}",
+      "loser": "Verliererbaum · Runde {{round}}",
+      "grandFinal": "Finale",
+      "bracketReset": "Bracket Reset",
+      "thirdPlace": "Spiel um Platz 3"
+    },
     "empty": "Für dieses Turnier gibt es noch keine Paarungen zum Ausdrucken."
   },
   "result": {

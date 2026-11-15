@@ -34,14 +34,34 @@ describe('compareMatchPositions', () => {
     ).toBeLessThan(0);
   });
 
-  /** A double elimination bracket is drawn, and numbered, winners side first. */
-  it('finishes the winner bracket before the loser bracket and the grand final', () => {
-    const wb: MatchPosition = { bracket: 'winner', round: 9, indexInRound: 0 };
-    const lb: MatchPosition = { bracket: 'loser', round: 0, indexInRound: 0 };
-    const gf: MatchPosition = { bracket: 'grand_final', round: 0, indexInRound: 0 };
+  /** A loser bracket round is fed by the winner bracket round it follows. */
+  it('drops to the loser bracket within the same round', () => {
+    const wb: MatchPosition = { bracket: 'winner', round: 1, indexInRound: 0 };
+    const lb: MatchPosition = { bracket: 'loser', round: 1, indexInRound: 0 };
+    const laterWb: MatchPosition = { bracket: 'winner', round: 2, indexInRound: 0 };
 
     expect(compareMatchPositions(wb, lb)).toBeLessThan(0);
-    expect(compareMatchPositions(lb, gf)).toBeLessThan(0);
+    expect(compareMatchPositions(lb, laterWb)).toBeLessThan(0);
+  });
+
+  /** The tournament ends on its final, whatever round the structure gives it. */
+  it('holds the grand final back past everything', () => {
+    const gf: MatchPosition = { bracket: 'grand_final', round: 0, indexInRound: 0 };
+    const reset: MatchPosition = { bracket: 'grand_final', round: 1, indexInRound: 0 };
+    const lastLoserRound: MatchPosition = { bracket: 'loser', round: 9, indexInRound: 0 };
+
+    expect(compareMatchPositions(lastLoserRound, gf)).toBeLessThan(0);
+    expect(compareMatchPositions(gf, reset)).toBeLessThan(0);
+  });
+
+  /** It shares a round with the final, and is played before it. */
+  it('puts the third place match ahead of the final', () => {
+    const thirdPlace: MatchPosition = { bracket: 'third_place', round: 2, indexInRound: 0 };
+    const final: MatchPosition = { bracket: 'winner', round: 2, indexInRound: 0 };
+    const semifinal: MatchPosition = { bracket: 'winner', round: 1, indexInRound: 0 };
+
+    expect(compareMatchPositions(thirdPlace, final)).toBeLessThan(0);
+    expect(compareMatchPositions(semifinal, thirdPlace)).toBeLessThan(0);
   });
 
   /** Groups run side by side, which is how the schedule lists them. */
@@ -111,6 +131,31 @@ describe('assignMatchNumbers', () => {
       ['groups/r0/g0', 1],
       ['groups/r0/g1', 2],
       ['playoffs/r0/m0', 3],
+    ]);
+  });
+
+  /** The whole point of the order: the sheet reads top to bottom as it is played. */
+  it('numbers a double elimination in the order it is played', () => {
+    const numbers = numbersOf([
+      {
+        matches: [
+          match('gf', { bracket: 'grand_final', round: 0, indexInRound: 0 }),
+          match('lb/r0/m0', { bracket: 'loser', round: 0, indexInRound: 0 }),
+          match('wb/r1/m0', { bracket: 'winner', round: 1, indexInRound: 0 }),
+          match('wb/r0/m0', { bracket: 'winner', round: 0, indexInRound: 0 }),
+          match('wb/r0/m1', { bracket: 'winner', round: 0, indexInRound: 1 }),
+          match('lb/r1/m0', { bracket: 'loser', round: 1, indexInRound: 0 }),
+        ],
+      },
+    ]);
+
+    expect(numbers.map(([id]) => id)).toEqual([
+      'wb/r0/m0',
+      'wb/r0/m1',
+      'lb/r0/m0',
+      'wb/r1/m0',
+      'lb/r1/m0',
+      'gf',
     ]);
   });
 

@@ -1,7 +1,15 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { asId, now, type MatchId, type ParticipantId, type Team, type TeamId } from '@models/index';
+import {
+  asId,
+  now,
+  type MatchId,
+  type ParticipantId,
+  type StageId,
+  type Team,
+  type TeamId,
+} from '@models/index';
 
 import { MatchNode } from './MatchNode';
 
@@ -146,6 +154,47 @@ describe('MatchNode', () => {
         })}
         teamOf={teamOf}
         matchNumbers={new Map()}
+      />,
+    );
+
+    expect(screen.getByText('Offen')).toBeInTheDocument();
+  });
+
+  /**
+   * The first round of a playoff has no feeder match to point at — it is fed by
+   * the group stage, and that is what the slot can be named by instead.
+   */
+  it('names an entry slot by the seeding rule that will fill it', () => {
+    render(
+      <MatchNode
+        match={match({
+          slotA: { kind: 'tbd', source: { kind: 'seeded', slotIndex: 1 } },
+          slotB: { kind: 'tbd', source: { kind: 'seeded', slotIndex: 8 } },
+          status: 'pending',
+        })}
+        teamOf={teamOf}
+        seedOrigins={
+          new Map([
+            [1, { kind: 'group_place', stageId: asId<StageId>('groups'), place: 1, groupIndex: 0 }],
+            [8, { kind: 'group_place', stageId: asId<StageId>('groups'), place: 2, groupIndex: 3 }],
+          ])
+        }
+      />,
+    );
+
+    expect(screen.getByText('1. der Gruppe A')).toBeInTheDocument();
+    expect(screen.getByText('2. der Gruppe D')).toBeInTheDocument();
+  });
+
+  it('falls back to the plain wording for a slot no rule describes', () => {
+    render(
+      <MatchNode
+        match={match({
+          slotB: { kind: 'tbd', source: { kind: 'seeded', slotIndex: 4 } },
+          status: 'pending',
+        })}
+        teamOf={teamOf}
+        seedOrigins={new Map()}
       />,
     );
 
