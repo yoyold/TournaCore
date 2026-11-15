@@ -215,6 +215,19 @@
     "noMatches": "Nichts gefunden",
     "noMatchesHint": "Gesucht wird im Turniernamen, im Veranstalter und in den teilnehmenden Teams — auch unter früheren Teamnamen."
   },
+  "print": {
+    "action": "Drucken",
+    "back": "Zurück zum Turnier",
+    "generatedAt": "Stand: {{date}}",
+    "hint": "Ergebnisse von Hand eintragen und später in TournaCore unter der jeweiligen Spielnummer nachtragen. Paarungen, die noch nicht feststehen, stehen mit Nummer und Herkunft bereits drin — Teams danebenschreiben, sobald sie feststehen.",
+    "number": "Nr.",
+    "group": "Gruppe",
+    "sideA": "Team A",
+    "result": "Ergebnis",
+    "sideB": "Team B",
+    "mode": "Modus",
+    "empty": "Für dieses Turnier gibt es noch keine Paarungen zum Ausdrucken."
+  },
   "result": {
     "title": "Ergebnis eintragen",
     "roundLabel": "Runde {{round}}",

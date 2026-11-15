@@ -215,6 +215,19 @@
     "noMatches": "Nothing found",
     "noMatchesHint": "Searches the tournament name, the organiser and the teams that took part — including names they used to compete under."
   },
+  "print": {
+    "action": "Print",
+    "back": "Back to the tournament",
+    "generatedAt": "As of {{date}}",
+    "hint": "Write the results in by hand and enter them in TournaCore later under the match number. Fixtures that are not settled yet are printed too, with their number and what they are waiting on — write the teams in beside them once they are known.",
+    "number": "No.",
+    "group": "Group",
+    "sideA": "Team A",
+    "result": "Result",
+    "sideB": "Team B",
+    "mode": "Format",
+    "empty": "This tournament has no fixtures to print yet."
+  },
   "result": {
     "title": "Record result",
     "roundLabel": "Round {{round}}",

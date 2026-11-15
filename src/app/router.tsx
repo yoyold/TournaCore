@@ -34,6 +34,9 @@ const TournamentDetailPage = lazyRoute(() =>
 const TournamentFormPage = lazyRoute(() =>
   import('@pages/TournamentFormPage').then((m) => ({ default: m.TournamentFormPage })),
 );
+const TournamentPrintPage = lazyRoute(() =>
+  import('@pages/TournamentPrintPage').then((m) => ({ default: m.TournamentPrintPage })),
+);
 const TeamsPage = lazyRoute(() =>
   import('@pages/TeamsPage').then((m) => ({ default: m.TeamsPage })),
 );
@@ -63,6 +66,16 @@ const PrivacyPage = lazyRoute(() =>
 );
 
 export const router = createHashRouter([
+  /*
+   * The print view stands outside the shell. A sheet of paper has no use for a
+   * sidebar or a top bar, and leaving them off the page is more dependable than
+   * hiding them in print styles.
+   */
+  {
+    path: '/tournaments/:id/print',
+    element: <TournamentPrintPage />,
+    errorElement: <RouteError />,
+  },
   {
     path: '/',
     element: <AppShell />,

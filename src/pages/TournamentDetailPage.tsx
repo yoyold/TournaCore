@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Printer, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -112,6 +112,15 @@ export function TournamentDetailPage() {
         subtitle={tournament.description ?? t(`tournaments.status.${tournament.status}`)}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              icon={<Printer size={16} aria-hidden />}
+              onClick={() => {
+                void navigate(`/tournaments/${tournament.id}/print`);
+              }}
+            >
+              {t('print.action')}
+            </Button>
             <Button
               variant="secondary"
               icon={<Pencil size={16} aria-hidden />}

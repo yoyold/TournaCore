@@ -173,3 +173,48 @@
     scroll-behavior: auto !important;
   }
 }
+
+/**
+ * Print: ink on paper, whatever the screen is set to.
+ *
+ * Done by redefining the tokens rather than by overriding components. Every
+ * surface, border and text colour in the application is built from them, so one
+ * block here is enough and nothing needs print styles of its own. The selectors
+ * repeat the theme attributes because `:root[data-theme='dark']` outranks a
+ * plain `:root`, and the themed values would otherwise win.
+ */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  :root,
+  :root[data-theme='dark'],
+  :root[data-theme='light'] {
+    --tc-bg-base: #ffffff;
+    --tc-bg-surface: #ffffff;
+    --tc-bg-elevated: #ffffff;
+    --tc-bg-hover: #ffffff;
+    --tc-bg-inset: #ffffff;
+
+    --tc-border: #b4b4b4;
+    --tc-border-strong: #4a4a4a;
+
+    --tc-text-primary: #000000;
+    --tc-text-secondary: #333333;
+    --tc-text-muted: #595959;
+    --tc-text-on-accent: #000000;
+
+    --tc-accent: #000000;
+    --tc-accent-hover: #000000;
+    --tc-accent-subtle: transparent;
+
+    --tc-shadow-sm: none;
+    --tc-shadow-md: none;
+    --tc-shadow-lg: none;
+  }
+
+  body {
+    background: #ffffff;
+  }
+}
