@@ -294,6 +294,13 @@
       "knownTeams": "Bekannte Teams",
       "playoffFormat": "Playoff-Modus"
     },
+    "draft": {
+      "saving": "Entwurf wird automatisch gespeichert — du kannst die Seite verlassen und später weitermachen.",
+      "restored": "Entwurf vom {{date}} fortgesetzt. Änderungen werden automatisch gespeichert.",
+      "discard": "Entwurf verwerfen",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardMessage": "Alle Eingaben dieses Entwurfs gehen verloren. Das Turnier wurde noch nicht angelegt."
+    },
     "formatLegend": "Turnierformat",
     "format": {
       "single_elimination": "K.-o.-System",

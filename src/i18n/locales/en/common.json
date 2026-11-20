@@ -294,6 +294,13 @@
       "knownTeams": "Known teams",
       "playoffFormat": "Playoff format"
     },
+    "draft": {
+      "saving": "This draft is saved automatically — you can leave the page and carry on later.",
+      "restored": "Continuing the draft from {{date}}. Changes are saved automatically.",
+      "discard": "Discard draft",
+      "discardTitle": "Discard the draft?",
+      "discardMessage": "Everything entered in this draft is lost. The tournament has not been created yet."
+    },
     "formatLegend": "Tournament format",
     "format": {
       "single_elimination": "Single elimination",

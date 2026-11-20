@@ -1,5 +1,5 @@
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Check, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 
@@ -7,6 +7,7 @@ import { BracketCanvas } from '@components/bracket/BracketCanvas';
 import { MatchList } from '@components/match/MatchList';
 import { Button } from '@components/ui/Button';
 import { Card, CardBody } from '@components/ui/Card';
+import { ConfirmDialog } from '@components/ui/ConfirmDialog';
 import { FlagIcon } from '@components/ui/FlagIcon';
 import { PageHeader } from '@components/ui/PageHeader';
 import { deriveTournamentState, type DerivedStage } from '@domain/derive';
@@ -20,7 +21,14 @@ import {
 } from '@services/tournament/assembleTournament';
 import { parseParticipants } from '@services/tournament/parseParticipants';
 import { composeField } from '@services/tournament/registration';
+import {
+  EMPTY_DRAFT,
+  isDraftEmpty,
+  type FormatKind,
+  type WizardDraft,
+} from '@services/tournament/wizardDraft';
 import { useDataStore } from '@store/slices/dataSlice';
+import { useWizardDraftStore } from '@store/slices/wizardDraftSlice';
 import { cn } from '@utils/cn';
 
 import type { Match, MatchId, Team, TeamId } from '@models/index';
@@ -28,56 +36,6 @@ import type { TFunction } from 'i18next';
 
 const BEST_OF_OPTIONS: BestOf[] = [1, 3, 5, 7];
 const STEP_COUNT = 4;
-
-type FormatKind =
-  'single_elimination' | 'double_elimination' | 'swiss' | 'round_robin' | 'group_stage';
-
-interface DraftState {
-  name: string;
-  gameName: string;
-  organizer: string;
-  startsAt: string;
-  description: string;
-  /** Entrants chosen from the teams already on record, in the order picked. */
-  pickedTeamIds: TeamId[];
-  /** Entrants typed rather than picked. Only these bring a new team into being. */
-  participantsText: string;
-  formatKind: FormatKind;
-  thirdPlaceMatch: boolean;
-  defaultBestOf: BestOf;
-  finalBestOf: BestOf;
-  /** Round robin and group stage: one round or home and away. */
-  legs: 1 | 2;
-  groupCount: number;
-  /** Places per group that advance. Zero means the groups are the whole event. */
-  advancePerGroup: number;
-  /** Which bracket the qualifiers of a group stage play. */
-  playoffFormat: 'single_elimination' | 'double_elimination';
-  /** Double elimination: whether the grand final can go to a second match. */
-  grandFinal: 'single' | 'bracket_reset';
-  /** Swiss: how many rounds are played. */
-  swissRounds: number;
-}
-
-const INITIAL: DraftState = {
-  name: '',
-  gameName: '',
-  organizer: '',
-  startsAt: '',
-  description: '',
-  pickedTeamIds: [],
-  participantsText: '',
-  formatKind: 'single_elimination',
-  thirdPlaceMatch: false,
-  defaultBestOf: 3,
-  finalBestOf: 5,
-  legs: 1,
-  groupCount: 4,
-  advancePerGroup: 2,
-  playoffFormat: 'single_elimination',
-  grandFinal: 'bracket_reset',
-  swissRounds: 5,
-};
 
 /**
  * Four-step wizard for creating a tournament.
@@ -89,6 +47,11 @@ const INITIAL: DraftState = {
  * tournament uses, run against the not-yet-saved entities. What the organiser
  * sees is exactly what gets stored — there is no separate preview code path to
  * drift from reality.
+ *
+ * Nothing here is saved until the last step, which used to mean that leaving
+ * the page threw away everything typed so far. The draft is therefore written
+ * to storage as it is edited and read back on the way in, so the wizard can be
+ * left and returned to.
  */
 export function TournamentWizardPage() {
   const { t } = useTranslation();
@@ -99,11 +62,27 @@ export function TournamentWizardPage() {
   const tournaments = useDataStore((s) => s.tournaments);
   const createTournament = useDataStore((s) => s.createTournament);
 
-  const [step, setStep] = useState(0);
-  const [draft, setDraft] = useState<DraftState>(INITIAL);
-  const [creating, setCreating] = useState(false);
+  const saveDraft = useWizardDraftStore((s) => s.save);
+  const clearDraft = useWizardDraftStore((s) => s.clear);
 
-  const set = <K extends keyof DraftState>(key: K, value: DraftState[K]): void => {
+  /*
+   * Read once, not subscribed to. From here on the wizard owns the draft and
+   * the store only records it; reading it back on every change would mean
+   * fighting the editing with what was last written.
+   */
+  const [saved] = useState(() => useWizardDraftStore.getState());
+  const [restoredAt] = useState(() => (isDraftEmpty(saved.draft) ? undefined : saved.savedAt));
+
+  const [step, setStep] = useState(() => (restoredAt === undefined ? 0 : saved.step));
+  const [draft, setDraft] = useState<WizardDraft>(() => saved.draft);
+  const [creating, setCreating] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+
+  useEffect(() => {
+    saveDraft(draft, step);
+  }, [draft, step, saveDraft]);
+
+  const set = <K extends keyof WizardDraft>(key: K, value: WizardDraft[K]): void => {
     setDraft((current) => ({ ...current, [key]: value }));
   };
 
@@ -168,10 +147,19 @@ export function TournamentWizardPage() {
     setCreating(true);
     try {
       await createTournament(assembled);
+      // The draft became a tournament, so there is nothing left to come back to.
+      clearDraft();
       void navigate(`/tournaments/${assembled.tournament.id}`);
     } finally {
       setCreating(false);
     }
+  };
+
+  const onDiscard = (): void => {
+    setDraft(EMPTY_DRAFT);
+    setStep(0);
+    clearDraft();
+    setDiscarding(false);
   };
 
   return (
@@ -179,6 +167,15 @@ export function TournamentWizardPage() {
       <PageHeader title={t('wizard.title')} subtitle={t('wizard.subtitle')} />
 
       <Stepper current={step} />
+
+      {!isDraftEmpty(draft) && (
+        <DraftNotice
+          restoredAt={restoredAt}
+          onDiscard={() => {
+            setDiscarding(true);
+          }}
+        />
+      )}
 
       <div className="mt-6">
         {step === 0 && <BasicsStep draft={draft} set={set} />}
@@ -254,7 +251,55 @@ export function TournamentWizardPage() {
           </Button>
         )}
       </div>
+
+      {discarding && (
+        <ConfirmDialog
+          title={t('wizard.draft.discardTitle')}
+          message={t('wizard.draft.discardMessage')}
+          confirmLabel={t('wizard.draft.discard')}
+          onConfirm={onDiscard}
+          onCancel={() => {
+            setDiscarding(false);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/**
+ * Says that the work in progress is being kept, and offers to throw it away.
+ *
+ * Autosaving quietly would be half the feature: an organiser who does not know
+ * the draft survives will not risk leaving the page, and one who finds an old
+ * draft waiting without explanation will wonder where it came from. Hence the
+ * line, and hence the way out of it.
+ */
+function DraftNotice({
+  restoredAt,
+  onDiscard,
+}: {
+  restoredAt: string | undefined;
+  onDiscard: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border border-line bg-surface-raised px-3 py-2">
+      <p className="text-xs text-fg-secondary">
+        {restoredAt === undefined
+          ? t('wizard.draft.saving')
+          : t('wizard.draft.restored', {
+              date: new Date(restoredAt).toLocaleString(i18n.language, {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              }),
+            })}
+      </p>
+      <Button variant="ghost" icon={<Trash2 size={14} aria-hidden />} onClick={onDiscard}>
+        {t('wizard.draft.discard')}
+      </Button>
+    </div>
   );
 }
 
@@ -300,8 +345,8 @@ function Stepper({ current }: { current: number }) {
 }
 
 interface StepProps {
-  draft: DraftState;
-  set: <K extends keyof DraftState>(key: K, value: DraftState[K]) => void;
+  draft: WizardDraft;
+  set: <K extends keyof WizardDraft>(key: K, value: WizardDraft[K]) => void;
 }
 
 interface FormatStepProps extends StepProps {
@@ -700,7 +745,7 @@ function FormatStep({ draft, set, participantCount }: FormatStepProps) {
 }
 
 /** One line describing what the chosen format will produce. */
-function summariseFormat(draft: DraftState, stageCount: number, t: TFunction): string {
+function summariseFormat(draft: WizardDraft, stageCount: number, t: TFunction): string {
   if (draft.formatKind === 'round_robin') {
     return t(`wizard.legs.${String(draft.legs)}`);
   }
@@ -727,7 +772,7 @@ function summariseFormat(draft: DraftState, stageCount: number, t: TFunction): s
 }
 
 /** Maps the wizard's flat state onto the format the assembler expects. */
-function toFormatChoice(draft: DraftState): FormatChoice {
+function toFormatChoice(draft: WizardDraft): FormatChoice {
   switch (draft.formatKind) {
     case 'round_robin':
       return { kind: 'round_robin', legs: draft.legs, defaultBestOf: draft.defaultBestOf };

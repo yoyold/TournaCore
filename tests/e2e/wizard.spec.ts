@@ -69,3 +69,73 @@ test('creates a tournament whose field is not complete yet', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Turnier starten' })).toBeDisabled();
   await expect(page.getByText('Noch 1 Teilnehmer bis zum Start.')).toBeVisible();
 });
+
+/**
+ * The wizard saves nothing until its last step, so leaving the page used to
+ * throw away everything typed. Switching to another part of the application
+ * mid-draft is normal — looking a team up, checking an earlier tournament —
+ * and it must not cost the organiser their work.
+ */
+test('keeps an unfinished tournament when the page is left', async ({ page }) => {
+  await page.goto('./#/tournaments/new');
+  await page.getByLabel(/Turniername/).fill('Interrupted Cup');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByLabel(/Teilnehmer \(einer pro Zeile\)/).fill('Alpha, DE\nBeta, US');
+  await expect(page.getByText('2 Teilnehmer')).toBeVisible();
+
+  // Off to another page entirely, then back the usual way.
+  await page.goto('./#/teams');
+  await expect(page.getByRole('heading', { name: 'Teams', level: 1 })).toBeVisible();
+  await page.goto('./#/tournaments/new');
+
+  // The step it was left on, with what was entered still there.
+  await expect(page.getByLabel(/Teilnehmer \(einer pro Zeile\)/)).toHaveValue(
+    'Alpha, DE\nBeta, US',
+  );
+  await expect(page.getByText(/Entwurf vom .* fortgesetzt/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zurück' }).click();
+  await expect(page.getByLabel(/Turniername/)).toHaveValue('Interrupted Cup');
+});
+
+/** A reload is the other way the work disappears, and the same answer applies. */
+test('keeps an unfinished tournament across a reload', async ({ page }) => {
+  await page.goto('./#/tournaments/new');
+  await page.getByLabel(/Turniername/).fill('Reloaded Cup');
+
+  await page.reload();
+
+  await expect(page.getByLabel(/Turniername/)).toHaveValue('Reloaded Cup');
+});
+
+test('the draft can be thrown away, and stays away', async ({ page }) => {
+  await page.goto('./#/tournaments/new');
+  await page.getByLabel(/Turniername/).fill('Abandoned Cup');
+
+  await page.getByRole('button', { name: 'Entwurf verwerfen' }).first().click();
+  await page
+    .getByRole('alertdialog', { name: 'Entwurf verwerfen?' })
+    .getByRole('button', { name: 'Entwurf verwerfen' })
+    .click();
+
+  await expect(page.getByLabel(/Turniername/)).toHaveValue('');
+
+  await page.reload();
+  await expect(page.getByLabel(/Turniername/)).toHaveValue('');
+});
+
+/** Once it is a tournament it is no longer a draft, and must not reappear as one. */
+test('the draft is gone once the tournament is created', async ({ page }) => {
+  await page.goto('./#/tournaments/new');
+  await page.getByLabel(/Turniername/).fill('Finished Cup');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByLabel(/Teilnehmer \(einer pro Zeile\)/).fill('Alpha, DE\nBeta, US');
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Weiter' }).click();
+  await page.getByRole('button', { name: 'Turnier erstellen' }).click();
+  await expect(page.getByRole('heading', { name: 'Finished Cup', level: 1 })).toBeVisible();
+
+  await page.goto('./#/tournaments/new');
+  await expect(page.getByLabel(/Turniername/)).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Entwurf verwerfen' })).toHaveCount(0);
+});
