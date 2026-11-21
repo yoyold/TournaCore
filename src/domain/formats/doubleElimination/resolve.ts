@@ -77,8 +77,17 @@ export function resolveDoubleElimination(
       status = 'pending';
     }
 
-    const winnerId = outcome ? (outcome.winner === 'A' ? participantA : participantB) : undefined;
-    const loserId = outcome ? (outcome.winner === 'A' ? participantB : participantA) : undefined;
+    /*
+     * A draw decides nothing here. An elimination bracket has no way to advance
+     * two teams or neither, so the match stays without a winner and the rounds
+     * that depend on it stay open until a decisive result is recorded. Reading
+     * "draw" as anything else would send a team onward that did not win.
+     */
+    const decided = outcome?.winner === 'draw' ? undefined : outcome?.winner;
+    const winnerId =
+      decided === undefined ? undefined : decided === 'A' ? participantA : participantB;
+    const loserId =
+      decided === undefined ? undefined : decided === 'A' ? participantB : participantA;
 
     const entry: ResolvedMatch = {
       id: match.id,
@@ -97,8 +106,10 @@ export function resolveDoubleElimination(
     ordered.push(entry);
   }
 
+  // Settled means a winner, not merely a recorded result: a drawn match leaves
+  // the bracket with nobody to send on, however complete its row looks.
   const isComplete = ordered.every(
-    (match) => match.isBye || match.status === 'cancelled' || match.outcome !== undefined,
+    (match) => match.isBye || match.status === 'cancelled' || match.winnerId !== undefined,
   );
 
   return { stageId: structure.stageId, matches: ordered, byId: resolved, isComplete };
@@ -121,9 +132,9 @@ function resetRequired(
   if (!grandFinal) return false;
 
   const outcome = resolved.get(grandFinal.id)?.outcome;
-  // Still undecided: the reset is not cancelled, it simply has no participants
-  // yet, and stays pending.
-  if (!outcome) return true;
+  // Still undecided — including a draw, which settles nothing — so the reset is
+  // not cancelled; it simply has no participants yet, and stays pending.
+  if (!outcome || outcome.winner === 'draw') return true;
 
   return outcome.winner !== 'A';
 }

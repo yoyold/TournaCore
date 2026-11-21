@@ -144,7 +144,7 @@ export function EloChart({ points }: { points: readonly EloPoint[] }) {
           {points.map((point) => (
             <tr key={point.matchId}>
               <td>{point.at.slice(0, 10)}</td>
-              <td>{point.won ? t('teams.winShort') : t('teams.lossShort')}</td>
+              <td>{t(`teams.${point.result}Short`)}</td>
               <td>{Math.round(point.rating)}</td>
             </tr>
           ))}

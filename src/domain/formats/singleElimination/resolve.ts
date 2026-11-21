@@ -65,8 +65,17 @@ export function resolveSingleElimination(input: ResolveInput): ResolvedStructure
       status = 'pending';
     }
 
-    const winnerId = outcome ? (outcome.winner === 'A' ? participantA : participantB) : undefined;
-    const loserId = outcome ? (outcome.winner === 'A' ? participantB : participantA) : undefined;
+    /*
+     * A draw decides nothing here. An elimination bracket has no way to advance
+     * two teams or neither, so the match stays without a winner and the rounds
+     * that depend on it stay open until a decisive result is recorded. Reading
+     * "draw" as anything else would send a team onward that did not win.
+     */
+    const decided = outcome?.winner === 'draw' ? undefined : outcome?.winner;
+    const winnerId =
+      decided === undefined ? undefined : decided === 'A' ? participantA : participantB;
+    const loserId =
+      decided === undefined ? undefined : decided === 'A' ? participantB : participantA;
 
     const entry: ResolvedMatch = {
       id: match.id,
@@ -85,7 +94,13 @@ export function resolveSingleElimination(input: ResolveInput): ResolvedStructure
     ordered.push(entry);
   }
 
-  const isComplete = ordered.every((match) => match.isBye || match.outcome !== undefined);
+  /*
+   * Settled means a winner, not merely a recorded result. A match that was
+   * drawn, or whose entrants never resolved, has an outcome and still leaves
+   * the bracket with nobody to send on; calling that complete would let a later
+   * stage seed from a round that has not finished.
+   */
+  const isComplete = ordered.every((match) => match.isBye || match.winnerId !== undefined);
 
   return { stageId: structure.stageId, matches: ordered, byId: resolved, isComplete };
 }

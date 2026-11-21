@@ -32,6 +32,7 @@ const EMPTY: Omit<TeamStatistics, 'teamId'> = {
   matchesPlayed: 0,
   wins: 0,
   losses: 0,
+  draws: 0,
   winRate: 0,
   mapsWon: 0,
   mapsLost: 0,

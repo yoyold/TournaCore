@@ -224,7 +224,9 @@ function EloTab() {
                       {Math.round(entry.peak)}
                     </td>
                     <td className="tabular px-4 py-2 text-right text-fg-secondary">
-                      {entry.wins}–{entry.losses}
+                      {entry.draws > 0
+                        ? `${String(entry.wins)}–${String(entry.draws)}–${String(entry.losses)}`
+                        : `${String(entry.wins)}–${String(entry.losses)}`}
                     </td>
                   </tr>
                 );

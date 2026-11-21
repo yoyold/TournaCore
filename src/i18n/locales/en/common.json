@@ -360,6 +360,7 @@
     "noOpponents": "No opponents yet.",
     "winShort": "W",
     "lossShort": "L",
+    "drawShort": "D",
     "field": {
       "name": "Team name",
       "tag": "Tag",

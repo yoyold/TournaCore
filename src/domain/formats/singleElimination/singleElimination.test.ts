@@ -379,3 +379,42 @@ describe('stages that predate the seeding setting', () => {
     ]);
   });
 });
+
+/**
+ * A knockout cannot advance two teams or neither, so a drawn result settles
+ * nothing. It used to settle it the wrong way round: the branch that picked the
+ * winner read anything other than "A" as "B", so a draw quietly sent side B
+ * through. Only an import can produce one, which is exactly why it must not be
+ * read as a result nobody entered.
+ */
+describe('a drawn match', () => {
+  const drawn = (): MatchOutcome => ({
+    winner: 'draw',
+    reason: 'played',
+    decidedAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  const firstRound = () => makeMatchId(STAGE, { bracket: 'winner', round: 0, indexInRound: 0 });
+
+  it('sends nobody on', () => {
+    const resolved = resolve(structureFor(4), 4, new Map([[firstRound(), drawn()]]));
+    const match = resolved.byId.get(firstRound());
+
+    expect(match?.winnerId).toBeUndefined();
+    expect(match?.loserId).toBeUndefined();
+  });
+
+  it('leaves the next round waiting rather than filling it', () => {
+    const resolved = resolve(structureFor(4), 4, new Map([[firstRound(), drawn()]]));
+    const final = resolved.matches.find((match) => match.position.round === 1);
+
+    expect(final?.slotA.kind).toBe('tbd');
+  });
+
+  it('holds the stage open, however complete the row looks', () => {
+    const results = new Map<MatchId, MatchOutcome>([[firstRound(), drawn()]]);
+    results.set(makeMatchId(STAGE, { bracket: 'winner', round: 0, indexInRound: 1 }), outcome('A'));
+
+    expect(resolve(structureFor(4), 4, results).isComplete).toBe(false);
+  });
+});

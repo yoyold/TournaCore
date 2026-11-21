@@ -360,6 +360,7 @@
     "noOpponents": "Noch keine Gegner.",
     "winShort": "S",
     "lossShort": "N",
+    "drawShort": "U",
     "field": {
       "name": "Teamname",
       "tag": "Kürzel",

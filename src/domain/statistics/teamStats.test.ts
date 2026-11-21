@@ -94,7 +94,7 @@ const games = (winsA: number, winsB: number): GameResult[] => [
 function match(
   round: number,
   indexInRound: number,
-  winner: 'A' | 'B',
+  winner: MatchOutcome['winner'],
   options: { maps?: [number, number]; reason?: MatchOutcome['reason']; at?: string } = {},
 ): Match {
   const position = { bracket: 'winner' as const, round, indexInRound };
@@ -212,8 +212,12 @@ describe('computeAllTeamStatistics', () => {
       matches: [match(0, 0, 'A')],
     });
 
-    expect(stats.get(team(1))?.opponents).toEqual([{ teamId: team(4), wins: 1, losses: 0 }]);
-    expect(stats.get(team(4))?.opponents).toEqual([{ teamId: team(1), wins: 0, losses: 1 }]);
+    expect(stats.get(team(1))?.opponents).toEqual([
+      { teamId: team(4), wins: 1, losses: 0, draws: 0 },
+    ]);
+    expect(stats.get(team(4))?.opponents).toEqual([
+      { teamId: team(1), wins: 0, losses: 1, draws: 0 },
+    ]);
   });
 
   it('records match history with the opposing team and tournament', () => {
@@ -227,7 +231,7 @@ describe('computeAllTeamStatistics', () => {
     expect(history).toHaveLength(1);
     expect(history[0]).toMatchObject({
       opponentTeamId: team(4),
-      won: true,
+      result: 'win',
       tournamentName: 'Test Cup',
       walkover: false,
     });
@@ -449,5 +453,49 @@ describe('placements', () => {
   it('still counts a win as a win', () => {
     expect(cabinet(played).get(team(1))?.tournamentsWon).toBe(1);
     expect(cabinet(played).get(team(3))?.tournamentsWon).toBe(0);
+  });
+});
+
+/**
+ * A draw has no winner, and reading a match off its winner dropped it: the
+ * standings table counted the fixture while both teams' records denied it.
+ */
+describe('a drawn match', () => {
+  const drawn = () =>
+    computeAllTeamStatistics({
+      tournaments: [tournament(4)],
+      stages: [stage(4)],
+      matches: [match(0, 0, 'draw')],
+    });
+
+  it('counts for both teams without being a win for either', () => {
+    const stats = drawn();
+
+    for (const id of [team(1), team(4)]) {
+      expect(stats.get(id)?.matchesPlayed).toBe(1);
+      expect(stats.get(id)?.draws).toBe(1);
+      expect(stats.get(id)?.wins).toBe(0);
+      expect(stats.get(id)?.losses).toBe(0);
+      expect(stats.get(id)?.winRate).toBe(0);
+    }
+  });
+
+  it('appears in the history as a draw for both sides', () => {
+    const stats = drawn();
+
+    expect(stats.get(team(1))?.history[0]).toMatchObject({
+      opponentTeamId: team(4),
+      result: 'draw',
+    });
+    expect(stats.get(team(4))?.history[0]).toMatchObject({
+      opponentTeamId: team(1),
+      result: 'draw',
+    });
+  });
+
+  it('is kept apart from wins and losses in the head-to-head', () => {
+    expect(drawn().get(team(1))?.opponents).toEqual([
+      { teamId: team(4), wins: 0, losses: 0, draws: 1 },
+    ]);
   });
 });

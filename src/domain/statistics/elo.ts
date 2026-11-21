@@ -1,6 +1,7 @@
 import { deriveTournamentState } from '../derive';
 
-import type { Match, MatchId, Stage, TeamId, Tournament } from '@models/index';
+import type { ResolvedSlot } from '../formats/types';
+import type { Match, MatchId, ParticipantId, Stage, TeamId, Tournament } from '@models/index';
 
 /** Rating every team starts from. */
 export const ELO_START = 1000;
@@ -29,6 +30,7 @@ export interface EloRating {
   matches: number;
   wins: number;
   losses: number;
+  draws: number;
   /** Points gained or lost in this team's most recent rated match. */
   lastChange: number;
   /** True while the rating rests on too few matches to mean much. */
@@ -45,8 +47,11 @@ export interface EloPoint {
   /** What this match added or took away. */
   change: number;
   opponentId: TeamId;
-  won: boolean;
+  result: EloResult;
 }
+
+/** How a rated match went for the team the point belongs to. */
+export type EloResult = 'win' | 'loss' | 'draw';
 
 export interface EloInput {
   tournaments: readonly Tournament[];
@@ -56,8 +61,10 @@ export interface EloInput {
 
 interface RatedMatch {
   id: MatchId;
-  winner: TeamId;
-  loser: TeamId;
+  teamA: TeamId;
+  teamB: TeamId;
+  /** What side A scored: 1 for a win, 0.5 for a draw, 0 for a loss. */
+  scoreA: number;
   playedAt: string;
 }
 
@@ -74,6 +81,11 @@ interface RatedMatch {
  * Walkovers and forfeits are excluded. Elo measures playing strength, and not
  * turning up is not a performance; counting it would let a team climb without
  * playing.
+ *
+ * A draw scores half a point for each side. That is the original formulation
+ * rather than an extension of it: the stronger team gives up rating for failing
+ * to win and the weaker one gains it. Passing over drawn matches instead, as
+ * this used to, left a team that only ever drew with no rating at all.
  *
  * Byes never appear here at all, since they produce no match.
  */
@@ -116,6 +128,7 @@ function walk(
         matches: 0,
         wins: 0,
         losses: 0,
+        draws: 0,
         lastChange: 0,
         provisional: true,
       };
@@ -125,44 +138,43 @@ function walk(
   };
 
   for (const match of rated) {
-    const winner = ensure(match.winner);
-    const loser = ensure(match.loser);
+    const a = ensure(match.teamA);
+    const b = ensure(match.teamB);
 
     /*
      * Both expectations are computed from the ratings as they stand before this
-     * match. Updating the winner first and then deriving the loser's expectation
+     * match. Updating one side first and then deriving the other's expectation
      * from the new value would make the exchange asymmetric, and the pair would
      * no longer sum to zero.
      */
-    const winnerBefore = winner.rating;
-    const loserBefore = loser.rating;
+    const beforeA = a.rating;
+    const beforeB = b.rating;
 
-    const winnerExpected = expectedScore(winnerBefore, loserBefore);
-    const change = ELO_K * (1 - winnerExpected);
+    const change = ELO_K * (match.scoreA - expectedScore(beforeA, beforeB));
 
-    winner.rating = winnerBefore + change;
-    loser.rating = loserBefore - change;
+    a.rating = beforeA + change;
+    b.rating = beforeB - change;
 
-    winner.lastChange = change;
-    loser.lastChange = -change;
+    a.lastChange = change;
+    b.lastChange = -change;
 
-    winner.matches += 1;
-    winner.wins += 1;
-    loser.matches += 1;
-    loser.losses += 1;
+    a.matches += 1;
+    b.matches += 1;
+    tally(a, resultOf(match.scoreA));
+    tally(b, resultOf(1 - match.scoreA));
 
-    winner.peak = Math.max(winner.peak, winner.rating);
-    loser.peak = Math.max(loser.peak, loser.rating);
+    a.peak = Math.max(a.peak, a.rating);
+    b.peak = Math.max(b.peak, b.rating);
 
-    if (track !== undefined && (match.winner === track || match.loser === track)) {
-      const won = match.winner === track;
+    if (track !== undefined && (match.teamA === track || match.teamB === track)) {
+      const isA = match.teamA === track;
       history.push({
         matchId: match.id,
         at: match.playedAt,
-        rating: won ? winner.rating : loser.rating,
-        change: won ? change : -change,
-        opponentId: won ? match.loser : match.winner,
-        won,
+        rating: isA ? a.rating : b.rating,
+        change: isA ? change : -change,
+        opponentId: isA ? match.teamB : match.teamA,
+        result: resultOf(isA ? match.scoreA : 1 - match.scoreA),
       });
     }
   }
@@ -172,6 +184,15 @@ function walk(
   }
 
   return { ratings, history };
+}
+
+const resultOf = (score: number): EloResult =>
+  score === 1 ? 'win' : score === 0 ? 'loss' : 'draw';
+
+function tally(entry: EloRating, result: EloResult): void {
+  if (result === 'win') entry.wins += 1;
+  else if (result === 'loss') entry.losses += 1;
+  else entry.draws += 1;
 }
 
 /**
@@ -210,18 +231,28 @@ function collectRatedMatches(input: EloInput): RatedMatch[] {
         if (resolved.isBye || resolved.outcome === undefined) continue;
         // Only results that were actually played on the server count.
         if (resolved.outcome.reason !== 'played' && resolved.outcome.reason !== 'manual') continue;
-        if (resolved.winnerId === undefined || resolved.loserId === undefined) continue;
 
-        const winner = teamOf.get(resolved.winnerId);
-        const loser = teamOf.get(resolved.loserId);
-        if (winner === undefined || loser === undefined) continue;
+        /*
+         * Read off the two sides rather than the winner: a drawn match has no
+         * winner and is still a match that was played.
+         */
+        const participantA = occupant(resolved.slotA);
+        const participantB = occupant(resolved.slotB);
+        if (participantA === undefined || participantB === undefined) continue;
+
+        const teamA = teamOf.get(participantA);
+        const teamB = teamOf.get(participantB);
+        if (teamA === undefined || teamB === undefined) continue;
         // A team cannot rate against itself; guards against corrupt input.
-        if (winner === loser) continue;
+        if (teamA === teamB) continue;
+
+        const winner = resolved.outcome.winner;
 
         rated.push({
           id: resolved.id,
-          winner,
-          loser,
+          teamA,
+          teamB,
+          scoreA: winner === 'draw' ? 0.5 : winner === 'A' ? 1 : 0,
           playedAt: resolved.outcome.decidedAt || (stored.get(resolved.id)?.updatedAt ?? ''),
         });
       }
@@ -231,3 +262,7 @@ function collectRatedMatches(input: EloInput): RatedMatch[] {
   // Chronological, with the identifier as a total tie-breaker.
   return rated.sort((a, b) => a.playedAt.localeCompare(b.playedAt) || a.id.localeCompare(b.id));
 }
+
+/** The participant on a resolved side, or undefined for a bye or an open slot. */
+const occupant = (slot: ResolvedSlot): ParticipantId | undefined =>
+  slot.kind === 'participant' ? slot.participantId : undefined;

@@ -6,16 +6,22 @@ import {
   type TeamId,
   type Tournament,
   type TournamentId,
+  type ParticipantId,
 } from '@models/index';
 
 import { deriveTournamentState } from '../derive';
+
+import type { ResolvedSlot } from '../formats/types';
+
+/** How a match went for the team whose record it belongs to. */
+export type MatchResult = 'win' | 'loss' | 'draw';
 
 export interface MatchHistoryEntry {
   matchId: Match['id'];
   tournamentId: TournamentId;
   tournamentName: string;
   opponentTeamId?: TeamId;
-  won: boolean;
+  result: MatchResult;
   /** Map score from this team's perspective. */
   mapsWon: number;
   mapsLost: number;
@@ -52,6 +58,7 @@ export interface OpponentRecord {
   teamId: TeamId;
   wins: number;
   losses: number;
+  draws: number;
 }
 
 export interface TeamStatistics {
@@ -59,7 +66,13 @@ export interface TeamStatistics {
   matchesPlayed: number;
   wins: number;
   losses: number;
-  /** 0..1. Zero when no match has been played, rather than NaN. */
+  draws: number;
+  /**
+   * 0..1. Zero when no match has been played, rather than NaN.
+   *
+   * Draws count as matches played without counting as wins, so a league of
+   * draws rates below a league of wins rather than alongside it.
+   */
   winRate: number;
   mapsWon: number;
   mapsLost: number;
@@ -93,6 +106,10 @@ export interface StatisticsInput {
  *
  * Byes never count. Advancing past an empty slot is not a win, and treating it
  * as one would inflate the win rate of exactly the strongest seeds.
+ *
+ * Drawn matches do count. They have no winner, so reading a match off its
+ * winner — as this used to — dropped them entirely, and a league fixture that
+ * the standings table counted was missing from both teams' records.
  */
 export function computeAllTeamStatistics(input: StatisticsInput): Map<TeamId, TeamStatistics> {
   const { tournaments, stages, matches } = input;
@@ -106,6 +123,7 @@ export function computeAllTeamStatistics(input: StatisticsInput): Map<TeamId, Te
         matchesPlayed: 0,
         wins: 0,
         losses: 0,
+        draws: 0,
         winRate: 0,
         mapsWon: 0,
         mapsLost: 0,
@@ -138,59 +156,60 @@ export function computeAllTeamStatistics(input: StatisticsInput): Map<TeamId, Te
     for (const stage of state.stages) {
       for (const resolved of stage.resolved.matches) {
         if (resolved.isBye || resolved.outcome === undefined) continue;
-        if (resolved.winnerId === undefined || resolved.loserId === undefined) continue;
 
-        const winnerTeam = teamOfParticipant.get(resolved.winnerId);
-        const loserTeam = teamOfParticipant.get(resolved.loserId);
-        if (winnerTeam === undefined || loserTeam === undefined) continue;
+        /*
+         * Taken from the two sides rather than from the winner, because a draw
+         * has no winner and is still a match both teams played.
+         */
+        const participantA = occupant(resolved.slotA);
+        const participantB = occupant(resolved.slotB);
+        if (participantA === undefined || participantB === undefined) continue;
+
+        const teamA = teamOfParticipant.get(participantA);
+        const teamB = teamOfParticipant.get(participantB);
+        if (teamA === undefined || teamB === undefined || teamA === teamB) continue;
 
         const stored = matchesById.get(resolved.id);
         const score = stored ? matchScore(stored.games) : { a: 0, b: 0 };
-        // The stored score is in slot order; map it onto winner and loser.
-        const winnerIsA = resolved.outcome.winner === 'A';
-        const winnerMaps = winnerIsA ? score.a : score.b;
-        const loserMaps = winnerIsA ? score.b : score.a;
+
+        const winner = resolved.outcome.winner;
+        const resultA: MatchResult = winner === 'draw' ? 'draw' : winner === 'A' ? 'win' : 'loss';
 
         const walkover =
           resolved.outcome.reason !== 'played' && resolved.outcome.reason !== 'manual';
         const playedAt = resolved.outcome.decidedAt || (stored?.updatedAt ?? '');
 
-        const winner = ensure(winnerTeam);
-        winner.matchesPlayed += 1;
-        winner.wins += 1;
-        winner.mapsWon += winnerMaps;
-        winner.mapsLost += loserMaps;
-        winner.history.push({
+        const common = {
           matchId: resolved.id,
           tournamentId: tournament.id,
           tournamentName: tournament.name,
-          opponentTeamId: loserTeam,
-          won: true,
-          mapsWon: winnerMaps,
-          mapsLost: loserMaps,
           walkover,
           playedAt,
+        };
+
+        const sideA = ensure(teamA);
+        record(sideA, resultA, score.a, score.b);
+        sideA.history.push({
+          ...common,
+          opponentTeamId: teamB,
+          result: resultA,
+          mapsWon: score.a,
+          mapsLost: score.b,
         });
 
-        const loser = ensure(loserTeam);
-        loser.matchesPlayed += 1;
-        loser.losses += 1;
-        loser.mapsWon += loserMaps;
-        loser.mapsLost += winnerMaps;
-        loser.history.push({
-          matchId: resolved.id,
-          tournamentId: tournament.id,
-          tournamentName: tournament.name,
-          opponentTeamId: winnerTeam,
-          won: false,
-          mapsWon: loserMaps,
-          mapsLost: winnerMaps,
-          walkover,
-          playedAt,
+        const sideB = ensure(teamB);
+        const resultB = opposite(resultA);
+        record(sideB, resultB, score.b, score.a);
+        sideB.history.push({
+          ...common,
+          opponentTeamId: teamA,
+          result: resultB,
+          mapsWon: score.b,
+          mapsLost: score.a,
         });
 
-        recordHeadToHead(headToHead, winnerTeam, loserTeam, true);
-        recordHeadToHead(headToHead, loserTeam, winnerTeam, false);
+        recordHeadToHead(headToHead, teamA, teamB, resultA);
+        recordHeadToHead(headToHead, teamB, teamA, resultB);
       }
     }
 
@@ -229,7 +248,7 @@ export function computeAllTeamStatistics(input: StatisticsInput): Map<TeamId, Te
     // Best first, and among equals the most recent — a cabinet reads by weight.
     entry.placements.sort((a, b) => a.rank - b.rank || b.at.localeCompare(a.at));
     entry.opponents = [...(headToHead.get(entry.teamId)?.values() ?? [])].sort(
-      (a, b) => b.wins + b.losses - (a.wins + a.losses),
+      (a, b) => b.wins + b.losses + b.draws - (a.wins + a.losses + a.draws),
     );
   }
 
@@ -244,6 +263,7 @@ export function computeTeamStatistics(teamId: TeamId, input: StatisticsInput): T
       matchesPlayed: 0,
       wins: 0,
       losses: 0,
+      draws: 0,
       winRate: 0,
       mapsWon: 0,
       mapsLost: 0,
@@ -256,22 +276,44 @@ export function computeTeamStatistics(teamId: TeamId, input: StatisticsInput): T
   );
 }
 
+/** The participant on a resolved side, or undefined for a bye or an open slot. */
+const occupant = (slot: ResolvedSlot): ParticipantId | undefined =>
+  slot.kind === 'participant' ? slot.participantId : undefined;
+
+const opposite = (result: MatchResult): MatchResult =>
+  result === 'win' ? 'loss' : result === 'loss' ? 'win' : 'draw';
+
+function record(
+  entry: TeamStatistics,
+  result: MatchResult,
+  mapsWon: number,
+  mapsLost: number,
+): void {
+  entry.matchesPlayed += 1;
+  if (result === 'win') entry.wins += 1;
+  else if (result === 'loss') entry.losses += 1;
+  else entry.draws += 1;
+  entry.mapsWon += mapsWon;
+  entry.mapsLost += mapsLost;
+}
+
 function recordHeadToHead(
   table: Map<TeamId, Map<TeamId, OpponentRecord>>,
   teamId: TeamId,
   opponentId: TeamId,
-  won: boolean,
+  result: MatchResult,
 ): void {
   let row = table.get(teamId);
   if (!row) {
     row = new Map();
     table.set(teamId, row);
   }
-  let record = row.get(opponentId);
-  if (!record) {
-    record = { teamId: opponentId, wins: 0, losses: 0 };
-    row.set(opponentId, record);
+  let entry = row.get(opponentId);
+  if (!entry) {
+    entry = { teamId: opponentId, wins: 0, losses: 0, draws: 0 };
+    row.set(opponentId, entry);
   }
-  if (won) record.wins += 1;
-  else record.losses += 1;
+  if (result === 'win') entry.wins += 1;
+  else if (result === 'loss') entry.losses += 1;
+  else entry.draws += 1;
 }

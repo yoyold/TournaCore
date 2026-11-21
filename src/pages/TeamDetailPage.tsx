@@ -135,9 +135,7 @@ export function TeamDetailPage() {
                 </span>
                 <span className="text-xs text-fg-secondary">
                   {t('statistics.column.record')}:{' '}
-                  <span className="tabular text-fg">
-                    {String(elo.wins)}–{String(elo.losses)}
-                  </span>
+                  <span className="tabular text-fg">{formatRecord(elo)}</span>
                 </span>
               </div>
 
@@ -169,10 +167,12 @@ export function TeamDetailPage() {
                         aria-hidden
                         className={cn(
                           'grid h-6 w-6 shrink-0 place-items-center rounded-[var(--radius-control)] text-[10px] font-bold',
-                          entry.won ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger',
+                          entry.result === 'win' && 'bg-success/15 text-success',
+                          entry.result === 'loss' && 'bg-danger/15 text-danger',
+                          entry.result === 'draw' && 'bg-hover text-fg-secondary',
                         )}
                       >
-                        {entry.won ? t('teams.winShort') : t('teams.lossShort')}
+                        {t(`teams.${entry.result}Short`)}
                       </span>
 
                       {opponent?.countryCode !== undefined && (
@@ -243,6 +243,12 @@ export function TeamDetailPage() {
                       </span>
                       <span className="tabular shrink-0 text-sm">
                         <span className="text-success">{record.wins}</span>
+                        {record.draws > 0 && (
+                          <>
+                            <span className="text-fg-muted">–</span>
+                            <span className="text-fg-secondary">{record.draws}</span>
+                          </>
+                        )}
                         <span className="text-fg-muted">–</span>
                         <span className="text-danger">{record.losses}</span>
                       </span>
@@ -256,6 +262,19 @@ export function TeamDetailPage() {
       </div>
     </>
   );
+}
+
+/**
+ * A win-loss record, with the draws only where there are any.
+ *
+ * Most esports never draw, so printing "12–0–3" everywhere would spend a column
+ * on a zero that is almost always a zero. The middle number appears when it has
+ * something to say.
+ */
+function formatRecord(record: { wins: number; losses: number; draws: number }): string {
+  const parts =
+    record.draws > 0 ? [record.wins, record.draws, record.losses] : [record.wins, record.losses];
+  return parts.map(String).join('–');
 }
 
 /** The last rating change, never carried by colour alone. */

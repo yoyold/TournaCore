@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { doubleEliminationMatchCount } from '@domain/bracket/bracketMath';
+import { makeMatchId } from '@domain/matchId';
 import {
   asId,
   type DoubleEliminationConfig,
@@ -566,5 +567,39 @@ describe('drop strategies', () => {
       expect(resolved.isComplete, seeding).toBe(true);
       expect(resolved.matches.filter((m) => m.outcome !== undefined).length, seeding).toBe(30);
     }
+  });
+});
+
+/**
+ * Neither bracket can take a team that did not win or lose, so a draw settles
+ * nothing here either — and must not be read as a win for side B, which is what
+ * the winner branch used to do with anything that was not "A".
+ */
+describe('a drawn match', () => {
+  const drawn = (): MatchOutcome => ({
+    winner: 'draw',
+    reason: 'played',
+    decidedAt: '2026-01-01T00:00:00.000Z',
+  });
+
+  const first = makeMatchId(STAGE, { bracket: 'winner', round: 0, indexInRound: 0 });
+
+  it('drops nobody and advances nobody', () => {
+    const resolved = resolve(4, new Map([[first, drawn()]]));
+    const match = resolved.byId.get(first);
+
+    expect(match?.winnerId).toBeUndefined();
+    expect(match?.loserId).toBeUndefined();
+  });
+
+  it('leaves the loser bracket waiting for a casualty that has not happened', () => {
+    const resolved = resolve(4, new Map([[first, drawn()]]));
+    const loserRound = resolved.matches.find((match) => match.position.bracket === 'loser');
+
+    expect(loserRound?.slotA.kind).toBe('tbd');
+  });
+
+  it('holds the stage open', () => {
+    expect(resolve(4, new Map([[first, drawn()]])).isComplete).toBe(false);
   });
 });

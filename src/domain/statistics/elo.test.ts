@@ -77,7 +77,7 @@ function stage(slots: number): Stage {
 function match(
   round: number,
   indexInRound: number,
-  winner: 'A' | 'B',
+  winner: MatchOutcome['winner'],
   options: { reason?: MatchOutcome['reason']; at?: string } = {},
 ): Match {
   const position = { bracket: 'winner' as const, round, indexInRound };
@@ -108,7 +108,7 @@ const setup = (matches: Match[], count = 4) => ({
 });
 
 /** A second tournament whose only match pairs team1 against team2. */
-function secondTournament(winner: 'A' | 'B', at: string) {
+function secondTournament(winner: MatchOutcome['winner'], at: string) {
   const id = asId<TournamentId>('t2');
   const stageId = asId<StageId>('s2');
   const position = { bracket: 'winner' as const, round: 0, indexInRound: 0 };
@@ -345,7 +345,7 @@ describe('eloHistory', () => {
       team(1),
     );
 
-    expect(point?.won).toBe(true);
+    expect(point?.result).toBe('win');
     expect(point?.opponentId).toBe(team(4));
     expect(point?.at).toBe('2026-01-01T10:00:00.000Z');
     expect(point?.change).toBeCloseTo(ELO_K / 2);
@@ -357,7 +357,7 @@ describe('eloHistory', () => {
       team(4),
     );
 
-    expect(point?.won).toBe(false);
+    expect(point?.result).toBe('loss');
     expect(point?.change).toBeCloseTo(-ELO_K / 2);
     expect(point?.rating).toBeLessThan(ELO_START);
   });
@@ -408,5 +408,73 @@ describe('eloHistory', () => {
     const rating = computeEloRatings(input).get(team(1));
 
     expect(history.at(-1)?.rating).toBe(rating?.rating);
+  });
+});
+
+/**
+ * A drawn match used to be passed over entirely, which did not merely leave the
+ * ratings unchanged: both teams were absent from the table, as though the match
+ * had never been played.
+ */
+describe('a drawn match', () => {
+  it('leaves two equals exactly where they were, and on the board', () => {
+    const ratings = computeEloRatings(setup([match(0, 0, 'draw')]));
+
+    expect(ratings.get(team(1))?.rating).toBeCloseTo(ELO_START, 10);
+    expect(ratings.get(team(4))?.rating).toBeCloseTo(ELO_START, 10);
+    expect(ratings.get(team(1))?.matches).toBe(1);
+    expect(ratings.get(team(1))?.draws).toBe(1);
+    expect(ratings.get(team(1))?.wins).toBe(0);
+    expect(ratings.get(team(1))?.losses).toBe(0);
+  });
+
+  /** Failing to beat a weaker team costs rating; holding a stronger one earns it. */
+  it('moves rating from the stronger team to the weaker one', () => {
+    const first = setup([
+      match(0, 0, 'A', { at: '2026-01-01T00:00:00.000Z' }),
+      match(0, 1, 'A', { at: '2026-01-01T01:00:00.000Z' }),
+    ]);
+    const second = secondTournament('draw', '2026-02-01T00:00:00.000Z');
+
+    const before = computeEloRatings(first);
+    const after = computeEloRatings({
+      tournaments: [...first.tournaments, second.tournament],
+      stages: [...first.stages, second.stage],
+      matches: [...first.matches, second.match],
+    });
+
+    const strongBefore = before.get(team(1))?.rating ?? 0;
+    const weakBefore = before.get(team(2))?.rating ?? 0;
+    expect(strongBefore).toBeGreaterThan(weakBefore);
+
+    const strongAfter = after.get(team(1))?.rating ?? 0;
+    const weakAfter = after.get(team(2))?.rating ?? 0;
+
+    expect(strongAfter).toBeLessThan(strongBefore);
+    expect(weakAfter).toBeGreaterThan(weakBefore);
+    // Still a closed exchange.
+    expect(strongAfter + weakAfter).toBeCloseTo(strongBefore + weakBefore, 10);
+  });
+
+  it('is half the swing a win would have been', () => {
+    const drawn = computeEloRatings(setup([match(0, 0, 'draw')]));
+    const won = computeEloRatings(setup([match(0, 0, 'A')]));
+
+    expect(drawn.get(team(1))?.lastChange).toBeCloseTo(0, 10);
+    expect(won.get(team(1))?.lastChange).toBeCloseTo(ELO_K / 2, 10);
+  });
+
+  it('shows up in the history as its own kind of result', () => {
+    const [point] = eloHistory(setup([match(0, 0, 'draw')]), team(1));
+
+    expect(point?.result).toBe('draw');
+    expect(point?.change).toBeCloseTo(0, 10);
+    expect(point?.opponentId).toBe(team(4));
+  });
+
+  it('puts a team that has only ever drawn on the leaderboard', () => {
+    const table = eloLeaderboard(setup([match(0, 0, 'draw')]));
+
+    expect(table.map((entry) => entry.teamId)).toEqual([team(1), team(4)]);
   });
 });

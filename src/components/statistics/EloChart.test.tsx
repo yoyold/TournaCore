@@ -13,7 +13,7 @@ function point(rating: number, at: string, index = 0): EloPoint {
     rating,
     change: 0,
     opponentId: asId<TeamId>('other'),
-    won: rating >= ELO_START,
+    result: rating >= ELO_START ? ('win' as const) : ('loss' as const),
   };
 }
 
