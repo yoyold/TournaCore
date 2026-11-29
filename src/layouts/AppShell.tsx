@@ -74,6 +74,13 @@ export function AppShell() {
                 <Link to="/legal/privacy" className="hover:text-fg">
                   {t('legal.privacy')}
                 </Link>
+                {/* A static file generated at build time, not an app route. */}
+                <a
+                  href={`${import.meta.env.BASE_URL}THIRD-PARTY-NOTICES.txt`}
+                  className="hover:text-fg"
+                >
+                  {t('legal.licenses')}
+                </a>
               </span>
             </div>
           </footer>

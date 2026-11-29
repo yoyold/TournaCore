@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import license from 'rollup-plugin-license';
 import { visualizer } from 'rollup-plugin-visualizer';
 // From `vitest/config` rather than `vite`: only that variant types the `test` block.
 import { defineConfig, type Plugin } from 'vitest/config';
@@ -67,6 +69,29 @@ const cspPlugin: Plugin = {
 };
 
 /**
+ * Packages whose files are deployed without passing through the bundle, so the
+ * license plugin cannot see them. The flag SVGs are copied into `public/` by
+ * `scripts/sync-flags.mjs`.
+ */
+function copiedAssetPackages() {
+  return ['country-flag-icons'].map((name) => {
+    const dir = fileURLToPath(new URL(`./node_modules/${name}/`, import.meta.url));
+    const pkg = JSON.parse(readFileSync(`${dir}package.json`, 'utf8')) as {
+      version: string;
+      license: string;
+      repository?: { url: string } | string;
+    };
+    return {
+      name,
+      version: pkg.version,
+      license: pkg.license,
+      repository: pkg.repository,
+      licenseText: readFileSync(`${dir}LICENSE`, 'utf8'),
+    };
+  });
+}
+
+/**
  * `base` is configurable because GitHub Pages serves the app from a subpath
  * (`/TournaCore/`) while a custom domain serves it from the root. VITE_BASE_PATH
  * switches between the two without touching this file.
@@ -78,6 +103,49 @@ export default defineConfig(({ mode }) => ({
     react(),
     tailwindcss(),
     cspPlugin,
+    /*
+     * MIT, ISC, BSD and Apache-2.0 all require their copyright and license
+     * notices to travel with redistributed code. Minification strips them from
+     * the bundle, so every bundled dependency's notice is collected into a
+     * file that is deployed next to index.html and linked from the footer.
+     */
+    {
+      ...license({
+        thirdParty: {
+          includePrivate: false,
+          output: {
+            file: fileURLToPath(new URL('./dist/THIRD-PARTY-NOTICES.txt', import.meta.url)),
+            template: (dependencies) =>
+              [
+                'Third-party software bundled with TournaCore',
+                '=============================================',
+                '',
+                ...[...dependencies, ...copiedAssetPackages()]
+                  .toSorted((a, b) => (a.name ?? '').localeCompare(b.name ?? ''))
+                  .map((dep) =>
+                    [
+                      `${dep.name ?? 'unknown'} ${dep.version ?? ''}`.trim(),
+                      `License: ${dep.license ?? 'unknown'}`,
+                      dep.repository && typeof dep.repository !== 'string'
+                        ? `Repository: ${dep.repository.url}`
+                        : dep.repository
+                          ? `Repository: ${dep.repository}`
+                          : null,
+                      '',
+                      dep.licenseText?.trim() ?? '(no license text shipped with the package)',
+                      '',
+                      '-'.repeat(78),
+                      '',
+                    ]
+                      .filter((line) => line !== null)
+                      .join('\n'),
+                  ),
+              ].join('\n'),
+          },
+        },
+      }),
+      apply: 'build',
+    } as Plugin,
     mode === 'analyze' &&
       visualizer({ filename: 'stats.html', gzipSize: true, brotliSize: true, open: false }),
   ].filter(Boolean),
