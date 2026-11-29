@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardBody } from '@components/ui/Card';
 import { PageHeader } from '@components/ui/PageHeader';
 
+import { CENTRAL_PRIVACY_URL, OperatorContact } from './OperatorContact';
+
 /**
  * Privacy policy.
  *
@@ -10,9 +12,6 @@ import { PageHeader } from '@components/ui/PageHeader';
  * server because there is no server. That property is enforced technically by
  * the CSP (`connect-src 'self'` in vite.config.ts) and by an end-to-end test
  * that fails as soon as a request targets a foreign origin.
- *
- * The controller details are placeholders and must be filled in before the site
- * is made publicly available.
  */
 export function PrivacyPage() {
   const { t } = useTranslation();
@@ -22,14 +21,16 @@ export function PrivacyPage() {
       <PageHeader title={t('pages.privacy.title')} />
       <Card className="max-w-2xl">
         <CardBody className="flex flex-col gap-5 text-sm text-fg-secondary">
-          <p className="rounded-[var(--radius-control)] border border-warning/40 bg-warning/10 p-3 text-warning">
-            <strong>TODO(Betreiber):</strong> Angaben zum Verantwortlichen ergänzen und den Text vor
-            der Veröffentlichung rechtlich prüfen lassen.
-          </p>
-
           <section>
             <h2 className="mb-1 text-sm font-semibold text-fg">1. Verantwortlicher</h2>
-            <p>TODO: Name, Anschrift und E-Mail-Adresse des Verantwortlichen.</p>
+            <OperatorContact />
+            <p className="mt-2">
+              Diese Erklärung ergänzt die{' '}
+              <a href={CENTRAL_PRIVACY_URL} className="underline hover:text-fg">
+                zentrale Datenschutzerklärung
+              </a>{' '}
+              für alle meine Projekte auf GitHub Pages.
+            </p>
           </section>
 
           <section>

@@ -3,12 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { Card, CardBody } from '@components/ui/Card';
 import { PageHeader } from '@components/ui/PageHeader';
 
+import { OperatorContact } from './OperatorContact';
+
 /**
- * Legal notice required by section 5 DDG.
+ * Provider information.
  *
- * The details below are placeholders and MUST be completed by the operator
- * before the site is made publicly available. An incomplete legal notice is
- * actionable under German law.
+ * TournaCore is a private, non-commercial project, so the full legal notice of
+ * section 5 DDG does not apply. The operator is still named voluntarily.
  */
 export function ImprintPage() {
   const { t } = useTranslation();
@@ -18,30 +19,11 @@ export function ImprintPage() {
       <PageHeader title={t('pages.imprint.title')} />
       <Card className="max-w-2xl">
         <CardBody className="prose-sm flex flex-col gap-4 text-sm text-fg-secondary">
-          <p className="rounded-[var(--radius-control)] border border-warning/40 bg-warning/10 p-3 text-warning">
-            <strong>TODO(Betreiber):</strong> Dieser Text ist ein Platzhalter. Vor der
-            Veröffentlichung sind die Pflichtangaben nach § 5 DDG zu ergänzen.
-          </p>
-
           <section>
-            <h2 className="mb-1 text-sm font-semibold text-fg">Angaben gemäß § 5 DDG</h2>
-            <p>
-              TODO: Name / Firma
-              <br />
-              TODO: Straße und Hausnummer
-              <br />
-              TODO: PLZ und Ort
-              <br />
-              TODO: Land
-            </p>
-          </section>
-
-          <section>
-            <h2 className="mb-1 text-sm font-semibold text-fg">Kontakt</h2>
-            <p>
-              TODO: E-Mail-Adresse
-              <br />
-              TODO: ggf. Telefonnummer
+            <h2 className="mb-1 text-sm font-semibold text-fg">Anbieter</h2>
+            <OperatorContact />
+            <p className="mt-2">
+              TournaCore ist ein privates, nicht kommerzielles Open-Source-Projekt.
             </p>
             <p className="mt-1 text-xs text-fg-muted">
               Diese Adresse dient zugleich als Kontakt für Hinweise auf mögliche
